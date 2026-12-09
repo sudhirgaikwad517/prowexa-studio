@@ -24,7 +24,6 @@ import {
   GraduationCap,
   Mail,
   Phone,
-  Globe,
   MapPin,
   CheckCircle2,
   Users,
@@ -704,11 +703,17 @@ function Contact() {
               {[
                 { icon: Mail, label: "Email", value: "info@prowexa.com", href: "mailto:info@prowexa.com" },
                 { icon: Phone, label: "Phone", value: "+91 70303 47209", href: "tel:+917030347209" },
-                { icon: Globe, label: "Website", value: "prowexa.com", href: "https://prowexa.com" },
+                {
+                  icon: MapPin,
+                  label: "Office",
+                  value: "Balewadi, Pune",
+                  href: "https://www.google.com/maps/search/?api=1&query=Prowexa+Technologies+Balewadi+Pune",
+                },
               ].map((c) => (
                 <a
                   key={c.label}
                   href={c.href}
+                  {...(c.href.startsWith("http") ? { target: "_blank", rel: "noopener noreferrer" } : {})}
                   className="group rounded-2xl border border-border bg-card/80 backdrop-blur p-5 hover:border-brand transition"
                 >
                   <span className="flex h-10 w-10 items-center justify-center rounded-xl bg-gradient-brand text-primary-foreground shadow-glow mx-auto">
