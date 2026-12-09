@@ -126,7 +126,10 @@ export const defaultOrganizationSchema = {
     { "@type": "Country", "name": "United Kingdom" }
   ],
   "sameAs": [
-    "https://www.prowexa.com"
+    "https://www.linkedin.com/company/prowexa-technologies/",
+    "https://www.instagram.com/prowexa_technologies/",
+    "https://www.facebook.com/profile.php?id=61597387650104",
+    "https://clutch.co/profile/prowexa-technologies-private"
   ]
 };
 

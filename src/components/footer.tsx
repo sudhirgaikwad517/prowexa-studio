@@ -1,11 +1,18 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Clock, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowRight, Award, Clock, Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import logo from "@/assets/prowexa-logo.webp";
 import { scrollToSection } from "@/utils/scroll";
 
 const MAPS_URL = "https://www.google.com/maps/search/?api=1&query=Prowexa+Technologies+Balewadi+Pune";
 const WHATSAPP_URL = "https://wa.me/917030347209?text=Hi%20Prowexa%2C%20I%20would%20like%20to%20discuss%20a%20project";
+
+export const SOCIAL_LINKS = [
+  { label: "LinkedIn", href: "https://www.linkedin.com/company/prowexa-technologies/", icon: Linkedin },
+  { label: "Instagram", href: "https://www.instagram.com/prowexa_technologies/", icon: Instagram },
+  { label: "Facebook", href: "https://www.facebook.com/profile.php?id=61597387650104", icon: Facebook },
+  { label: "Clutch", href: "https://clutch.co/profile/prowexa-technologies-private", icon: Award },
+];
 
 const services = [
   "Custom Software Development",
@@ -125,6 +132,20 @@ export function Footer() {
               <span>Mon – Fri, 10:00 AM – 7:00 PM IST</span>
             </li>
           </ul>
+          <div className="mt-6 flex gap-3">
+            {SOCIAL_LINKS.map((s) => (
+              <a
+                key={s.label}
+                href={s.href}
+                target="_blank"
+                rel="noopener noreferrer"
+                aria-label={`Prowexa Technologies on ${s.label}`}
+                className="flex h-10 w-10 items-center justify-center rounded-full border border-white/15 text-ink-muted transition hover:border-transparent hover:bg-gradient-brand hover:text-primary-foreground"
+              >
+                <s.icon className="h-4 w-4" />
+              </a>
+            ))}
+          </div>
         </div>
 
         <div className="lg:col-span-3">
@@ -176,7 +197,14 @@ export function Footer() {
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-ink-muted md:flex-row md:items-center md:justify-between">
           <p>© {new Date().getFullYear()} Prowexa Technologies Pvt. Ltd. All rights reserved.</p>
-          <p>Made with care in Pune, India</p>
+          <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
+            {SOCIAL_LINKS.map((s) => (
+              <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className={linkClass}>
+                {s.label}
+              </a>
+            ))}
+            <span>Made with care in Pune, India</span>
+          </div>
         </div>
       </div>
     </footer>
