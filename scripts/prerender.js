@@ -1,16 +1,20 @@
 import fs from "fs";
 import path from "path";
-import { fileURLToPath } from "url";
+import { fileURLToPath, pathToFileURL } from "url";
 
+// Writes dist/<route>/index.html with the page content rendered at build time, so search engines
+// and AI crawlers get real HTML. The browser then hydrates it. dist/_shell.html (empty #root) is
+// what the server sends for client-only and unknown paths.
 const __filename = fileURLToPath(import.meta.url);
 const __dirname = path.dirname(__filename);
 const distDir = path.resolve(__dirname, "../dist");
+const ssrEntry = path.resolve(__dirname, "../dist-ssr/entry-prerender.js");
 
 const routes = [
   {
     path: "/",
-    title: "Prowexa Technologies | Software Development Company Pune | Build Fast. Scale Smart.",
-    description: "Prowexa Technologies Pvt. Ltd. is a top software development company in Pune, India. We build scalable products, React & Flutter mobile apps, AI solutions, and custom ERP/CRM software.",
+    title: "Prowexa Technologies | Software Development Company in Pune",
+    description: "Prowexa Technologies Pvt. Ltd. is a software development company in Pune building custom software, web and mobile apps, AI solutions and ERP/CRM systems.",
     canonical: "https://www.prowexa.com"
   },
   {
@@ -30,18 +34,6 @@ const routes = [
     title: "Engineering Blogs & Technical Articles | Prowexa Technologies",
     description: "Read technical insights, system architecture guides, React 19 microservices, and AI engineering articles written by Prowexa engineers.",
     canonical: "https://www.prowexa.com/blogs"
-  },
-  {
-    path: "/blogs/building-microservices-react19-supabase",
-    title: "Building Microservices with React 19, Vite & PostgreSQL | Prowexa Blog",
-    description: "Learn how we architect high-throughput digital platforms with pre-rendering and real-time database syncing.",
-    canonical: "https://www.prowexa.com/blogs/building-microservices-react19-supabase"
-  },
-  {
-    path: "/blogs/ai-integration-modern-erp-systems",
-    title: "AI Integration in Modern ERP Systems: Lessons Learned | Prowexa Blog",
-    description: "Discover practical strategies for integrating LLMs and generative AI tools into enterprise workflows safely.",
-    canonical: "https://www.prowexa.com/blogs/ai-integration-modern-erp-systems"
   },
   {
     path: "/academy",
@@ -66,81 +58,47 @@ const routes = [
     title: "Contact Us & Get a Quote | Prowexa Technologies Pune",
     description: "Get in touch with Prowexa Technologies in Balewadi, Pune. Schedule a project consultation for web, mobile app, AI, or enterprise software development.",
     canonical: "https://www.prowexa.com/contact"
-  },
-  {
-    path: "/admin",
-    title: "Admin Management Portal | Prowexa Technologies",
-    description: "Executive Admin Portal for managing leads, case studies, testimonials, and blog approvals.",
-    canonical: "https://www.prowexa.com/admin"
   }
 ];
 
-if (!fs.existsSync(distDir)) {
-  console.error("Dist directory does not exist. Run vite build first.");
+if (!fs.existsSync(distDir) || !fs.existsSync(ssrEntry)) {
+  console.error("Run `vite build` and `vite build --ssr src/entry-prerender.tsx --outDir dist-ssr` first.");
   process.exit(1);
 }
 
+const { render } = await import(pathToFileURL(ssrEntry).href);
+
 const templatePath = path.join(distDir, "index.html");
 const templateHtml = fs.readFileSync(templatePath, "utf-8");
+fs.writeFileSync(path.join(distDir, "_shell.html"), templateHtml, "utf-8");
+
+const attr = (v) => v.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;");
+const setTag = (html, pattern, replacement) => {
+  if (!pattern.test(html)) throw new Error(`Template tag not found: ${pattern}`);
+  return html.replace(pattern, replacement);
+};
 
 for (const route of routes) {
-  if (route.path === "/") continue;
+  const title = attr(route.title);
+  const description = attr(route.description);
+  let html = templateHtml;
+  html = setTag(html, /<title>.*?<\/title>/, `<title>${title}</title>`);
+  html = setTag(html, /<meta name="description" content=".*?" \/>/, `<meta name="description" content="${description}" />`);
+  html = setTag(html, /<link rel="canonical" href=".*?" \/>/, `<link rel="canonical" href="${route.canonical}" />`);
+  html = setTag(html, /<meta property="og:title" content=".*?" \/>/, `<meta property="og:title" content="${title}" />`);
+  html = setTag(html, /<meta property="og:description" content=".*?" \/>/, `<meta property="og:description" content="${description}" />`);
+  html = setTag(html, /<meta property="og:url" content=".*?" \/>/, `<meta property="og:url" content="${route.canonical}" />`);
+  html = setTag(html, /<meta name="twitter:title" content=".*?" \/>/, `<meta name="twitter:title" content="${title}" />`);
+  html = setTag(html, /<meta name="twitter:description" content=".*?" \/>/, `<meta name="twitter:description" content="${description}" />`);
+  html = setTag(html, /<meta name="twitter:url" content=".*?" \/>/, `<meta name="twitter:url" content="${route.canonical}" />`);
 
-  const routeDir = path.join(distDir, route.path.slice(1));
-  if (!fs.existsSync(routeDir)) {
-    fs.mkdirSync(routeDir, { recursive: true });
-  }
+  const body = await render(route.path);
+  html = setTag(html, /<div id="root"><\/div>/, () => `<div id="root">${body}</div>`);
 
-  let routeHtml = templateHtml;
-
-  // Replace Title
-  routeHtml = routeHtml.replace(
-    /<title>.*?<\/title>/,
-    `<title>${route.title}</title>`
-  );
-
-  // Replace Description
-  routeHtml = routeHtml.replace(
-    /<meta name="description" content=".*?" \/>/,
-    `<meta name="description" content="${route.description}" />`
-  );
-
-  // Replace Canonical
-  routeHtml = routeHtml.replace(
-    /<link rel="canonical" href=".*?" \/>/,
-    `<link rel="canonical" href="${route.canonical}" />`
-  );
-
-  // Replace OG Title & Description
-  routeHtml = routeHtml.replace(
-    /<meta property="og:title" content=".*?" \/>/,
-    `<meta property="og:title" content="${route.title}" />`
-  );
-  routeHtml = routeHtml.replace(
-    /<meta property="og:description" content=".*?" \/>/,
-    `<meta property="og:description" content="${route.description}" />`
-  );
-  routeHtml = routeHtml.replace(
-    /<meta property="og:url" content=".*?" \/>/,
-    `<meta property="og:url" content="${route.canonical}" />`
-  );
-
-  // Replace Twitter Title & Description
-  routeHtml = routeHtml.replace(
-    /<meta name="twitter:title" content=".*?" \/>/,
-    `<meta name="twitter:title" content="${route.title}" />`
-  );
-  routeHtml = routeHtml.replace(
-    /<meta name="twitter:description" content=".*?" \/>/,
-    `<meta name="twitter:description" content="${route.description}" />`
-  );
-  routeHtml = routeHtml.replace(
-    /<meta name="twitter:url" content=".*?" \/>/,
-    `<meta name="twitter:url" content="${route.canonical}" />`
-  );
-
-  fs.writeFileSync(path.join(routeDir, "index.html"), routeHtml, "utf-8");
-  console.log(`Pre-rendered route: ${route.path} -> dist${route.path}/index.html`);
+  const outDir = route.path === "/" ? distDir : path.join(distDir, route.path.slice(1));
+  fs.mkdirSync(outDir, { recursive: true });
+  fs.writeFileSync(path.join(outDir, "index.html"), html, "utf-8");
+  console.log(`Prerendered ${route.path} (${body.length} chars of HTML)`);
 }
 
-console.log("Static HTML pre-rendering complete for all public routes!");
+console.log("Prerendering complete.");

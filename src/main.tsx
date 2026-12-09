@@ -9,12 +9,11 @@ initAnalytics();
 
 const router = getRouter();
 
-const rootElement = document.getElementById("root")!;
-if (!rootElement.innerHTML) {
-  const root = createRoot(rootElement);
-  root.render(
-    <StrictMode>
-      <RouterProvider router={router} />
-    </StrictMode>
-  );
-}
+// Pages are prerendered at build time for search engines (scripts/prerender.js). The router's
+// server and client output differ slightly, so instead of hydrating, the app renders fresh and
+// replaces the prerendered markup.
+createRoot(document.getElementById("root")!).render(
+  <StrictMode>
+    <RouterProvider router={router} />
+  </StrictMode>,
+);

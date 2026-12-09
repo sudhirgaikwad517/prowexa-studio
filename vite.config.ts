@@ -65,7 +65,7 @@ function safeJson(raw: string) {
   }
 }
 
-export default defineConfig(({ mode }) => ({
+export default defineConfig(({ mode, isSsrBuild }) => ({
   plugins: [
     localApiPlugin(mode),
     TanStackRouterVite(),
@@ -83,7 +83,7 @@ export default defineConfig(({ mode }) => ({
     target: "es2022",
     cssCodeSplit: true,
     sourcemap: false,
-    rollupOptions: {
+    rollupOptions: isSsrBuild ? {} : {
       output: {
         manualChunks(id) {
           if (id.includes("node_modules")) {

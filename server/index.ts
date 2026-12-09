@@ -74,9 +74,19 @@ function resolveStatic(urlPath: string): string | null {
   return null;
 }
 
+// Routes that exist only in the browser (no prerendered file): blog posts come from the database.
+const CLIENT_ONLY_ROUTES = [/^\/admin\/?$/, /^\/blogs\/[a-z0-9-]+\/?$/i];
+
 function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
-  // Unknown paths fall back to the SPA shell so client-side routes still load.
-  const file = resolveStatic(pathname) || path.join(DIST, "index.html");
+  // Prerendered pages are served as files. Client-only routes get the empty app shell; anything
+  // else also gets the shell (the app shows its 404 page) but with a real 404 status for crawlers.
+  let file = resolveStatic(pathname);
+  if (!file) {
+    file = path.join(DIST, "_shell.html");
+    if (!fs.existsSync(file)) file = path.join(DIST, "index.html");
+    if (!CLIENT_ONLY_ROUTES.some((re) => re.test(pathname))) res.statusCode = 404;
+  }
+  if (/^\/admin(\/|$)/.test(pathname)) res.setHeader("X-Robots-Tag", "noindex, nofollow");
   const ext = path.extname(file).toLowerCase();
   res.setHeader("Content-Type", MIME[ext] || "application/octet-stream");
   res.setHeader(

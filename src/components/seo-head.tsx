@@ -12,13 +12,13 @@ export interface SEOHeadProps {
   structuredData?: object | object[];
 }
 
-const DEFAULT_TITLE = "Prowexa Technologies | Software Development Company Pune | Build Fast. Scale Smart.";
+const DEFAULT_TITLE = "Prowexa Technologies | Software Development Company in Pune";
 const DEFAULT_DESCRIPTION =
-  "Prowexa Technologies Pvt. Ltd. is a top software development company in Pune, India. We build scalable products, React & Flutter mobile apps, AI solutions, and custom ERP/CRM software.";
+  "Prowexa Technologies Pvt. Ltd. is a software development company in Pune building custom software, web and mobile apps, AI solutions and ERP/CRM systems.";
 const DEFAULT_KEYWORDS =
   "Prowexa Technologies, Software Development Company Pune, IT Company Pune, Website Development Pune, Mobile App Development, Flutter Development, React Development, AI Development, ERP Development, CRM Development, Cloud Solutions, Custom Software Development India";
 const SITE_URL = "https://www.prowexa.com";
-const DEFAULT_OG_IMAGE = `${SITE_URL}/favicon.png`;
+const DEFAULT_OG_IMAGE = `${SITE_URL}/og-image.jpg`;
 
 export function SEOHead({
   title = DEFAULT_TITLE,
@@ -80,22 +80,16 @@ export function SEOHead({
     // GA4 Pageview tracking on route change
     pageview(currentPath);
 
-    // Structured Data JSON-LD
-    const existingScript = document.getElementById("json-ld-structured-data");
-    if (existingScript) {
-      existingScript.remove();
-    }
+  }, [title, description, keywords, fullCanonicalUrl, currentPath, ogImage, type]);
 
-    if (structuredData) {
-      const script = document.createElement("script");
-      script.id = "json-ld-structured-data";
-      script.type = "application/ld+json";
-      script.text = JSON.stringify(structuredData);
-      document.head.appendChild(script);
-    }
-  }, [title, description, keywords, fullCanonicalUrl, currentPath, ogImage, type, structuredData]);
-
-  return null;
+  // Rendered in the markup (not injected by an effect) so it is in the prerendered HTML.
+  if (!structuredData) return null;
+  return (
+    <script
+      type="application/ld+json"
+      dangerouslySetInnerHTML={{ __html: JSON.stringify(structuredData).replace(/</g, "\\u003c") }}
+    />
+  );
 }
 
 // Pre-packaged Schema Generators
@@ -104,7 +98,7 @@ export const defaultOrganizationSchema = {
   "@type": "Organization",
   "name": "Prowexa Technologies Pvt. Ltd.",
   "url": "https://www.prowexa.com",
-  "logo": "https://www.prowexa.com/favicon.png",
+  "logo": "https://www.prowexa.com/logo.png",
   "description": "Next-generation product development solutions from MVP to scale. React, Flutter, AI, and Cloud solutions.",
   "address": {
     "@type": "PostalAddress",
@@ -140,7 +134,7 @@ export const defaultLocalBusinessSchema = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
   "name": "Prowexa Technologies",
-  "image": "https://www.prowexa.com/favicon.png",
+  "image": "https://www.prowexa.com/og-image.jpg",
   "@id": "https://www.prowexa.com/#organization",
   "url": "https://www.prowexa.com",
   "telephone": "+917030347209",

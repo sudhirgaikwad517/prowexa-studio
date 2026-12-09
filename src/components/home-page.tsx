@@ -48,8 +48,8 @@ export function HomePage() {
   return (
     <main id="top">
       <SEOHead
-        title="Prowexa Technologies | Software Development Company Pune | Build Fast. Scale Smart."
-        description="Prowexa Technologies Pvt. Ltd. is a top software development company in Pune, India. We build scalable products, React & Flutter mobile apps, AI solutions, and custom ERP/CRM software."
+        title="Prowexa Technologies | Software Development Company in Pune"
+        description="Prowexa Technologies Pvt. Ltd. is a software development company in Pune building custom software, web and mobile apps, AI solutions and ERP/CRM systems."
         structuredData={[defaultOrganizationSchema, defaultLocalBusinessSchema]}
       />
       <Hero />
@@ -249,6 +249,8 @@ function About() {
           <img
             src={officeTeam}
             alt="The Prowexa team at the Pune office"
+            width={1280}
+            height={698}
             loading="lazy"
             className="aspect-[4/3] w-full rounded-2xl object-cover shadow-card"
           />
@@ -313,11 +315,11 @@ function TechStrip() {
 /* ─────────────────────── Inside Prowexa ─────────────────────── */
 function InsideProwexa() {
   const images = [
-    { src: officeReception, label: "Reception", span: "md:col-span-2 md:row-span-2" },
-    { src: officeTeam, label: "Team Collaboration", span: "" },
-    { src: officeWorkspace, label: "Workspace", span: "" },
-    { src: officeCoding, label: "Engineering", span: "" },
-    { src: officeNight, label: "Always-on Culture", span: "" },
+    { src: officeReception, label: "Reception", span: "md:col-span-2 md:row-span-2", w: 1280, h: 748 },
+    { src: officeTeam, label: "Team Collaboration", span: "", w: 1280, h: 698 },
+    { src: officeWorkspace, label: "Workspace", span: "", w: 882, h: 1106 },
+    { src: officeCoding, label: "Engineering", span: "", w: 1280, h: 698 },
+    { src: officeNight, label: "Always-on Culture", span: "", w: 1280, h: 698 },
   ];
   return (
     <section className="py-12 md:py-16">
@@ -336,6 +338,8 @@ function InsideProwexa() {
               <img
                 src={img.src}
                 alt={`Prowexa office: ${img.label}`}
+                width={img.w}
+                height={img.h}
                 loading="lazy"
                 className="h-full w-full object-cover transition-transform duration-700 group-hover:scale-105"
               />
