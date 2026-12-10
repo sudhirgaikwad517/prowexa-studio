@@ -1,6 +1,6 @@
 import { useState, type FormEvent } from "react";
 import { toast } from "sonner";
-import { Eye, EyeOff, Loader2, MapPin, Pencil, Plus, Trash2, Users } from "lucide-react";
+import { ExternalLink, Eye, EyeOff, Loader2, MapPin, Pencil, Plus, Trash2, Users } from "lucide-react";
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { deleteJob, saveJob, setJobOpen, type Job } from "@/lib/hiring";
 import { Field, Pill, formatDate, inputClass } from "./shared";
@@ -124,7 +124,17 @@ export function JobsPanel({ jobs, onChange, onViewApplications }: { jobs: Job[];
                   <Users className="h-3.5 w-3.5" /> {job.application_count || 0} applications
                   {job.new_count ? <span className="rounded-full bg-sky-500/15 px-1.5 text-sky-700">{job.new_count} new</span> : null}
                 </button>
-                {job.is_open && (
+                {job.is_open && job.slug && (
+                  <a
+                    href={`/careers/${job.slug}`}
+                    target="_blank"
+                    rel="noopener noreferrer"
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-brand"
+                  >
+                    <ExternalLink className="h-3.5 w-3.5" /> View page
+                  </a>
+                )}
+                {job.is_open && job.slug && (
                   <ShareJobButton
                     job={job}
                     className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-brand"

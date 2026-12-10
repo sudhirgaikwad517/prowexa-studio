@@ -3,13 +3,13 @@ import { toast } from "sonner";
 import { Check, Copy, Facebook, Linkedin, Mail, MessageCircle, Share2, Twitter } from "lucide-react";
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 
-export function jobShareUrl(jobId: string) {
+export function jobShareUrl(slug: string) {
   const origin = typeof window !== "undefined" ? window.location.origin : "https://www.prowexa.com";
-  return `${origin}/careers?job=${encodeURIComponent(jobId)}`;
+  return `${origin}/careers/${slug}`;
 }
 
 interface ShareJobButtonProps {
-  job: { id: string; title: string; location: string };
+  job: { slug: string; title: string; location: string };
   className?: string;
   compact?: boolean;
 }
@@ -17,7 +17,7 @@ interface ShareJobButtonProps {
 /** Lets visitors pass an opening on to a friend: native share sheet on phones, links elsewhere. */
 export function ShareJobButton({ job, className = "", compact = false }: ShareJobButtonProps) {
   const [copied, setCopied] = useState(false);
-  const url = jobShareUrl(job.id);
+  const url = jobShareUrl(job.slug);
   const text = `Prowexa Technologies is hiring: ${job.title} (${job.location}). Know someone who fits? Apply here:`;
   const enc = encodeURIComponent;
 

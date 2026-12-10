@@ -84,6 +84,15 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
               values,
             );
         if (!rows[0]) return sendError(res, 404, "Opening not found");
+        if (!rows[0].slug) {
+          // New opening: give it its permanent public URL (kept even if the title changes later).
+          const [withSlug] = await query(
+            `UPDATE jobs SET slug = trim(both '-' from regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g')) || '-' || left(id::text, 4)
+              WHERE id = $1 RETURNING *`,
+            [rows[0].id],
+          );
+          return res.json({ success: true, data: withSlug });
+        }
         return res.json({ success: true, data: rows[0] });
       }
 

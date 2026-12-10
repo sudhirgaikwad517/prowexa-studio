@@ -201,3 +201,10 @@ WITH flag AS (
   RETURNING id
 )
 DELETE FROM leads WHERE id IN (SELECT id FROM moved);
+
+-- 12. Each opening gets a permanent shareable URL: /careers/<title>-<4 chars of id>
+ALTER TABLE jobs ADD COLUMN IF NOT EXISTS slug TEXT;
+UPDATE jobs
+   SET slug = trim(both '-' from regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g')) || '-' || left(id::text, 4)
+ WHERE slug IS NULL;
+CREATE UNIQUE INDEX IF NOT EXISTS jobs_slug_key ON jobs (slug);

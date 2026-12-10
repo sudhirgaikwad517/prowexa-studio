@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { Link } from "@tanstack/react-router";
 import { 
   Briefcase, 
   MapPin, 
@@ -10,7 +11,6 @@ import {
   Globe,
   Zap,
   CheckCircle2,
-  ChevronDown,
   IndianRupee,
   GraduationCap,
 } from "lucide-react";
@@ -26,22 +26,15 @@ export function CareersPage() {
   const [selectedJobId, setSelectedJobId] = useState<string>("");
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
-  const [expanded, setExpanded] = useState<string | null>(null);
-  const [sharedJobId, setSharedJobId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchOpenJobs().then((data) => {
       if (data === null) setLoadFailed(true);
       setJobs(data || []);
-      // A shared link (/careers?job=<id>) opens straight to that opening.
+      // Older shared links (/careers?job=<id>) now go to the opening's own page.
       const shared = new URLSearchParams(window.location.search).get("job");
-      if (shared && data?.some((j) => j.id === shared)) {
-        setSharedJobId(shared);
-        setExpanded(shared);
-        requestAnimationFrame(() =>
-          document.getElementById(`job-${shared}`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
-        );
-      }
+      const match = shared ? data?.find((j) => j.id === shared) : undefined;
+      if (match) window.location.replace(`/careers/${match.slug}`);
     });
   }, []);
 
@@ -167,15 +160,11 @@ export function CareersPage() {
             ) : (
               <div className="grid gap-4">
                 {jobs.map((job) => {
-                  const isOpen = expanded === job.id;
-                  const hasDetails = Boolean(job.description || job.responsibilities.length || job.requirements.length);
                   return (
                     <article
                       key={job.id}
                       id={`job-${job.id}`}
-                      className={`group relative scroll-mt-28 overflow-hidden rounded-3xl border bg-card p-6 md:p-8 shadow-card hover:border-purple-500/50 transition-all duration-300 ${
-                        sharedJobId === job.id ? "border-brand ring-2 ring-brand/30" : "border-border"
-                      }`}
+                      className={`group relative scroll-mt-28 overflow-hidden rounded-3xl border bg-card p-6 md:p-8 shadow-card hover:border-purple-500/50 transition-all duration-300 border-border`}
                     >
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="flex-1">
@@ -204,7 +193,11 @@ export function CareersPage() {
                               </span>
                             )}
                           </div>
-                          <h3 className="text-2xl font-bold group-hover:text-brand transition-colors">{job.title}</h3>
+                          <h3 className="text-2xl font-bold group-hover:text-brand transition-colors">
+                            <Link to="/careers/$slug" params={{ slug: job.slug }} className="hover:underline">
+                              {job.title}
+                            </Link>
+                          </h3>
                           <p className="mt-3 text-muted-foreground leading-relaxed max-w-2xl">{job.summary}</p>
                         </div>
                         <div className="flex flex-wrap gap-3 md:flex-col md:items-stretch">
@@ -215,55 +208,16 @@ export function CareersPage() {
                             Apply Now <ArrowRight className="h-4 w-4" />
                           </button>
                           <ShareJobButton job={job} />
-                          {hasDetails && (
-                            <button
-                              onClick={() => setExpanded(isOpen ? null : job.id)}
-                              aria-expanded={isOpen}
-                              className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-6 py-3 text-sm font-semibold hover:border-brand transition"
-                            >
-                              {isOpen ? "Hide details" : "View details"}
-                              <ChevronDown className={`h-4 w-4 transition-transform ${isOpen ? "rotate-180" : ""}`} />
-                            </button>
-                          )}
+                          <Link
+                            to="/careers/$slug"
+                            params={{ slug: job.slug }}
+                            className="inline-flex items-center justify-center gap-1.5 rounded-full border border-border px-6 py-3 text-sm font-semibold hover:border-brand transition"
+                          >
+                            View full details
+                          </Link>
                         </div>
                       </div>
 
-                      {isOpen && (
-                        <div className="mt-6 grid gap-8 border-t border-border pt-6 md:grid-cols-2">
-                          {job.description && (
-                            <div className="md:col-span-2">
-                              <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">About the role</h4>
-                              <p className="mt-2 whitespace-pre-line text-sm leading-relaxed">{job.description}</p>
-                            </div>
-                          )}
-                          {job.responsibilities.length > 0 && (
-                            <div>
-                              <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">What you will do</h4>
-                              <ul className="mt-3 space-y-2 text-sm">
-                                {job.responsibilities.map((r) => (
-                                  <li key={r} className="flex gap-2">
-                                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-brand" />
-                                    {r}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                          {job.requirements.length > 0 && (
-                            <div>
-                              <h4 className="text-sm font-semibold uppercase tracking-wider text-muted-foreground">What we are looking for</h4>
-                              <ul className="mt-3 space-y-2 text-sm">
-                                {job.requirements.map((r) => (
-                                  <li key={r} className="flex gap-2">
-                                    <CheckCircle2 className="mt-0.5 h-4 w-4 flex-none text-brand" />
-                                    {r}
-                                  </li>
-                                ))}
-                              </ul>
-                            </div>
-                          )}
-                        </div>
-                      )}
                     </article>
                   );
                 })}

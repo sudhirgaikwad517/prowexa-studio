@@ -10,7 +10,7 @@ import auth from "../api/auth.js";
 import content from "../api/content.js";
 import health from "../api/health.js";
 import hiring from "../api/hiring.js";
-import jobs from "../api/jobs.js";
+import jobs, { PUBLIC_JOB_COLUMNS } from "../api/jobs.js";
 import leads from "../api/leads.js";
 import outreach from "../api/outreach.js";
 import sendEmail from "../api/send-email.js";
@@ -109,6 +109,133 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathna
   fs.createReadStream(file).pipe(res);
 }
 
+// ---------------------------------------------------------------------------------------------
+// Job pages (/careers/<slug>): the app renders them in the browser, but link previews (WhatsApp,
+// LinkedIn) and Google read the HTML, so the server puts the job's own title, description and
+// JobPosting structured data into the shell. Closed or unknown openings get a real 404.
+const JOB_ROUTE = /^\/careers\/([a-z0-9-]{1,120})\/?$/i;
+const SITE = "https://www.prowexa.com";
+
+const escAttr = (s: string) => s.replace(/&/g, "&amp;").replace(/"/g, "&quot;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+const escHtml = (s: string) => s.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+
+const EMPLOYMENT_TYPES: Record<string, string> = {
+  "full-time": "FULL_TIME",
+  "part-time": "PART_TIME",
+  internship: "INTERN",
+  contract: "CONTRACTOR",
+  freelance: "CONTRACTOR",
+};
+
+function jobPostingSchema(job: any, url: string) {
+  const html = [
+    `<p>${escHtml(job.summary)}</p>`,
+    job.description ? `<p>${escHtml(job.description).replace(/\n/g, "<br>")}</p>` : "",
+    job.responsibilities?.length ? `<h3>What you will do</h3><ul>${job.responsibilities.map((r: string) => `<li>${escHtml(r)}</li>`).join("")}</ul>` : "",
+    job.requirements?.length ? `<h3>What we are looking for</h3><ul>${job.requirements.map((r: string) => `<li>${escHtml(r)}</li>`).join("")}</ul>` : "",
+  ].join("");
+  const posted = new Date(job.created_at);
+  const remote = /remote/i.test(job.location);
+  return {
+    "@context": "https://schema.org",
+    "@type": "JobPosting",
+    title: job.title,
+    description: html,
+    identifier: { "@type": "PropertyValue", name: "Prowexa Technologies", value: job.id },
+    datePosted: posted.toISOString().slice(0, 10),
+    validThrough: new Date(Math.max(posted.getTime(), Date.now()) + 60 * 86400000).toISOString(),
+    employmentType: EMPLOYMENT_TYPES[String(job.employment_type).toLowerCase()] || "FULL_TIME",
+    directApply: true,
+    url,
+    industry: "Information Technology",
+    occupationalCategory: job.department,
+    hiringOrganization: {
+      "@type": "Organization",
+      name: "Prowexa Technologies Pvt. Ltd.",
+      sameAs: SITE,
+      logo: `${SITE}/logo.png`,
+    },
+    jobLocation: {
+      "@type": "Place",
+      address: {
+        "@type": "PostalAddress",
+        streetAddress: "Survey No. 44, Plot A, Opp. Bhartiya Vidyapeeth School, Balewadi",
+        addressLocality: "Pune",
+        addressRegion: "Maharashtra",
+        postalCode: "411045",
+        addressCountry: "IN",
+      },
+    },
+    ...(remote ? { jobLocationType: "TELECOMMUTE", applicantLocationRequirements: { "@type": "Country", name: "India" } } : {}),
+  };
+}
+
+function injectJobMeta(html: string, job: any) {
+  const url = `${SITE}/careers/${job.slug}`;
+  const title = `${job.title} | Careers at Prowexa Technologies`;
+  const description = `${job.title} (${job.employment_type}, ${job.location}). ${job.summary}`.slice(0, 160);
+  const setMeta = (attr: string, key: string, value: string) => {
+    const re = new RegExp(`(<meta[ ]+${attr}="${key}"[ ]+content=")[^"]*(")`, "i");
+    html = html.replace(re, `$1${escAttr(value)}$2`);
+  };
+  html = html.replace(/<title>[^<]*<\/title>/i, `<title>${escHtml(title)}</title>`);
+  html = html.replace(/(<link\s+rel="canonical"\s+href=")[^"]*(")/i, `$1${url}$2`);
+  setMeta("name", "description", description);
+  setMeta("property", "og:url", url);
+  setMeta("property", "og:title", `We're hiring: ${job.title} (${job.location})`);
+  setMeta("property", "og:description", job.summary);
+  setMeta("name", "twitter:title", `We're hiring: ${job.title} (${job.location})`);
+  setMeta("name", "twitter:description", job.summary);
+  const ld = JSON.stringify(jobPostingSchema(job, url)).replace(/</g, "\u003c");
+  return html.replace("</head>", `<script type="application/ld+json">${ld}</script>\n</head>`);
+}
+
+async function serveJobPage(req: http.IncomingMessage, res: http.ServerResponse, slug: string) {
+  let html = fs.readFileSync(path.join(DIST, "_shell.html"), "utf-8");
+  let job: any = null;
+  if (hasDatabase()) {
+    try {
+      const { rows } = await getPool().query(
+        `SELECT ${PUBLIC_JOB_COLUMNS} FROM jobs WHERE slug = $1 AND is_open = true`,
+        [slug.toLowerCase()],
+      );
+      job = rows[0] || null;
+    } catch (err) {
+      console.error("[server] job page lookup failed", err);
+      res.statusCode = 503;
+    }
+  }
+  if (job) html = injectJobMeta(html, job);
+  else if (res.statusCode === 200) res.statusCode = 404;
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+  res.end(req.method === "HEAD" ? undefined : html);
+}
+
+// The static sitemap plus one entry per open job.
+async function serveSitemap(req: http.IncomingMessage, res: http.ServerResponse) {
+  let xml = fs.readFileSync(path.join(DIST, "sitemap.xml"), "utf-8");
+  if (hasDatabase()) {
+    try {
+      const { rows } = await getPool().query(
+        "SELECT slug, updated_at FROM jobs WHERE is_open = true AND slug IS NOT NULL ORDER BY sort_order, created_at DESC",
+      );
+      const entries = rows
+        .map(
+          (j: any) =>
+            `  <url>\n    <loc>${SITE}/careers/${j.slug}</loc>\n    <lastmod>${new Date(j.updated_at).toISOString().slice(0, 10)}</lastmod>\n    <changefreq>weekly</changefreq>\n    <priority>0.7</priority>\n  </url>\n`,
+        )
+        .join("");
+      xml = xml.replace("</urlset>", `${entries}</urlset>`);
+    } catch (err) {
+      console.error("[server] sitemap job lookup failed", err);
+    }
+  }
+  res.setHeader("Content-Type", "application/xml; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.end(req.method === "HEAD" ? undefined : xml);
+}
+
 async function readBody(req: http.IncomingMessage, limit = MAX_BODY): Promise<string> {
   let size = 0;
   const chunks: Buffer[] = [];
@@ -171,6 +298,9 @@ const server = http.createServer(async (req, res) => {
       res.statusCode = 405;
       return res.end();
     }
+    if (url.pathname === "/sitemap.xml") return await serveSitemap(req, res);
+    const jobMatch = url.pathname.match(JOB_ROUTE);
+    if (jobMatch) return await serveJobPage(req, res, jobMatch[1]);
     serveStatic(req, res, url.pathname);
   } catch (err: any) {
     console.error("[server] request failed:", err?.message);

@@ -2,6 +2,7 @@ import { apiFetch, jsonBody } from "./http";
 
 export interface Job {
   id: string;
+  slug: string;
   title: string;
   department: string;
   location: string;
@@ -90,6 +91,12 @@ export interface ApplicationSubmission {
 export async function fetchOpenJobs(): Promise<Job[] | null> {
   const result = await apiFetch<Job[]>("/api/jobs");
   return result.success ? result.data || [] : null;
+}
+
+/** One open position by its URL slug; null when closed or unknown. */
+export async function fetchOpenJob(slug: string): Promise<Job | null> {
+  const result = await apiFetch<Job>(`/api/jobs?slug=${encodeURIComponent(slug)}`);
+  return result.success ? result.data || null : null;
 }
 
 export async function submitApplication(data: ApplicationSubmission) {
