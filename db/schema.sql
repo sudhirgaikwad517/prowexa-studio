@@ -81,3 +81,123 @@ CREATE TABLE IF NOT EXISTS admin_sessions (
   expires_at TIMESTAMPTZ NOT NULL,
   created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
 );
+
+-- 7. Key/value settings (email senders and signatures, one-time migration flags)
+CREATE TABLE IF NOT EXISTS settings (
+  key TEXT PRIMARY KEY,
+  value JSONB NOT NULL DEFAULT '{}',
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 8. Job openings shown on /careers (managed from the admin panel)
+CREATE TABLE IF NOT EXISTS jobs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  title TEXT NOT NULL,
+  department TEXT NOT NULL DEFAULT 'Engineering',
+  location TEXT NOT NULL DEFAULT 'Pune',
+  employment_type TEXT NOT NULL DEFAULT 'Full-time',
+  experience TEXT,
+  salary_range TEXT,
+  summary TEXT NOT NULL,
+  description TEXT NOT NULL DEFAULT '',
+  responsibilities TEXT[] NOT NULL DEFAULT '{}',
+  requirements TEXT[] NOT NULL DEFAULT '{}',
+  is_open BOOLEAN NOT NULL DEFAULT true,
+  sort_order INT NOT NULL DEFAULT 0,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 9. Job applications and their hiring pipeline
+CREATE TABLE IF NOT EXISTS applications (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  job_id UUID REFERENCES jobs(id) ON DELETE SET NULL,
+  job_title TEXT NOT NULL,
+  name TEXT NOT NULL,
+  email TEXT NOT NULL,
+  phone TEXT,
+  experience TEXT,
+  current_company TEXT,
+  current_location TEXT,
+  notice_period TEXT,
+  expected_ctc TEXT,
+  portfolio_url TEXT,
+  cover_note TEXT,
+  status TEXT NOT NULL DEFAULT 'new',
+  rating INT CHECK (rating BETWEEN 1 AND 5),
+  notes TEXT NOT NULL DEFAULT '',
+  interview_at TIMESTAMPTZ,
+  interview_mode TEXT,
+  interview_location TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+ALTER TABLE applications DROP CONSTRAINT IF EXISTS applications_status_check;
+ALTER TABLE applications ADD CONSTRAINT applications_status_check CHECK (status IN
+  ('new', 'screening', 'shortlisted', 'interview', 'on_hold', 'offered', 'hired', 'rejected', 'withdrawn'));
+CREATE INDEX IF NOT EXISTS applications_created_at_idx ON applications (created_at DESC);
+CREATE INDEX IF NOT EXISTS applications_job_idx ON applications (job_id);
+
+-- 10. Uploaded resumes (kept out of the applications table so lists stay light)
+CREATE TABLE IF NOT EXISTS application_files (
+  application_id UUID PRIMARY KEY REFERENCES applications(id) ON DELETE CASCADE,
+  filename TEXT NOT NULL,
+  mime_type TEXT NOT NULL,
+  size_bytes INT NOT NULL,
+  data BYTEA NOT NULL,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+
+-- 11. Activity timeline for applications and leads (status changes, emails, notes)
+CREATE TABLE IF NOT EXISTS activity (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  entity_type TEXT NOT NULL CHECK (entity_type IN ('application', 'lead')),
+  entity_id UUID NOT NULL,
+  kind TEXT NOT NULL,
+  summary TEXT NOT NULL,
+  detail JSONB NOT NULL DEFAULT '{}',
+  actor TEXT,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS activity_entity_idx ON activity (entity_type, entity_id, created_at DESC);
+
+-- 12. Leads: phone, internal notes and a fuller sales pipeline
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS phone TEXT;
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS notes TEXT NOT NULL DEFAULT '';
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW();
+ALTER TABLE leads DROP CONSTRAINT IF EXISTS leads_status_check;
+ALTER TABLE leads ADD CONSTRAINT leads_status_check CHECK (status IN
+  ('new', 'contacted', 'qualified', 'proposal', 'won', 'lost', 'archived'));
+
+-- One-time: the openings that used to be hard-coded on /careers.
+WITH flag AS (
+  INSERT INTO settings (key, value) VALUES ('jobs_seeded', 'true') ON CONFLICT (key) DO NOTHING RETURNING 1
+)
+INSERT INTO jobs (title, department, location, employment_type, summary, sort_order)
+SELECT v.title, v.department, v.location, 'Full-time', v.summary, v.sort_order
+FROM flag CROSS JOIN (VALUES
+  ('Senior Full Stack Engineer', 'Engineering', 'Pune / Remote', 'Join our core team to build scalable digital products using modern tech stacks.', 1),
+  ('Product Designer (UI/UX)', 'Design', 'Pune', 'Craft beautiful, intuitive user experiences for web and mobile applications.', 2),
+  ('AI / ML Engineer', 'Engineering', 'Remote', 'Implement cutting-edge AI features and LLM integrations for our product portfolio.', 3)
+) AS v(title, department, location, summary, sort_order);
+
+-- One-time: move job applications that were stored as leads into applications.
+WITH flag AS (
+  INSERT INTO settings (key, value) VALUES ('applications_migrated', 'true') ON CONFLICT (key) DO NOTHING RETURNING 1
+), moved AS (
+  INSERT INTO applications (id, job_id, job_title, name, email, phone, experience, portfolio_url, cover_note, status, created_at)
+  SELECT l.id,
+         (SELECT j.id FROM jobs j WHERE j.title = trim(substring(l.service FROM 17)) LIMIT 1),
+         trim(substring(l.service FROM 17)),
+         l.name, l.email,
+         NULLIF(trim(substring(l.company FROM 'Phone:\s*([^|]*)')), ''),
+         NULLIF(trim(substring(l.company FROM 'Exp:\s*(.*)$')), ''),
+         CASE WHEN trim(substring(l.budget FROM 'Portfolio:\s*(.*)$')) ~* '^https?://' THEN trim(substring(l.budget FROM 'Portfolio:\s*(.*)$')) END,
+         l.message,
+         CASE WHEN l.status = 'contacted' THEN 'interview' WHEN l.status = 'archived' THEN 'rejected' ELSE 'new' END,
+         l.created_at
+  FROM leads l CROSS JOIN flag
+  WHERE l.service LIKE 'job-application:%'
+  RETURNING id
+)
+DELETE FROM leads WHERE id IN (SELECT id FROM moved);

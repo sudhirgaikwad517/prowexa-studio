@@ -5,22 +5,32 @@ import path from "path";
 import { fileURLToPath } from "url";
 import type { VercelRequest, VercelResponse } from "@vercel/node";
 import admin from "../api/admin.js";
+import applications from "../api/applications.js";
 import auth from "../api/auth.js";
 import content from "../api/content.js";
 import health from "../api/health.js";
+import hiring from "../api/hiring.js";
+import jobs from "../api/jobs.js";
 import leads from "../api/leads.js";
+import outreach from "../api/outreach.js";
 import sendEmail from "../api/send-email.js";
+import settings from "../api/settings.js";
 import { getPool, hasDatabase } from "../api/_lib/db.js";
 
 type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
 
 const ROUTES: Record<string, Handler> = {
   admin,
+  applications,
   auth,
   content,
   health,
+  hiring,
+  jobs,
   leads,
+  outreach,
   "send-email": sendEmail,
+  settings,
 };
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -28,6 +38,8 @@ const DIST = path.resolve(ROOT, process.env.DIST_DIR || "../dist");
 const SCHEMA = path.resolve(ROOT, process.env.SCHEMA_FILE || "../db/schema.sql");
 const PORT = Number(process.env.PORT || 3000);
 const MAX_BODY = 1024 * 1024;
+// Job applications carry a base64 resume (2 MB file is about 2.7 MB encoded).
+const MAX_APPLICATION_BODY = 4 * 1024 * 1024;
 
 const MIME: Record<string, string> = {
   ".html": "text/html; charset=utf-8",
@@ -97,19 +109,20 @@ function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathna
   fs.createReadStream(file).pipe(res);
 }
 
-async function readBody(req: http.IncomingMessage): Promise<string> {
+async function readBody(req: http.IncomingMessage, limit = MAX_BODY): Promise<string> {
   let size = 0;
   const chunks: Buffer[] = [];
   for await (const chunk of req) {
     size += (chunk as Buffer).length;
-    if (size > MAX_BODY) throw Object.assign(new Error("Payload too large"), { status: 413 });
+    if (size > limit) throw Object.assign(new Error("Payload too large"), { status: 413 });
     chunks.push(chunk as Buffer);
   }
   return Buffer.concat(chunks).toString("utf-8");
 }
 
 async function serveApi(req: http.IncomingMessage, res: http.ServerResponse, url: URL, handler: Handler) {
-  const raw = req.method === "GET" || req.method === "HEAD" ? "" : await readBody(req);
+  const limit = url.pathname.startsWith("/api/applications") ? MAX_APPLICATION_BODY : MAX_BODY;
+  const raw = req.method === "GET" || req.method === "HEAD" ? "" : await readBody(req, limit);
   let body: unknown = raw || undefined;
   if (raw && (req.headers["content-type"] || "").includes("application/json")) {
     try {

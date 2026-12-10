@@ -21,10 +21,12 @@ export function ContactPage() {
   const [formState, setFormState] = useState({
     name: "",
     email: "",
+    phone: "",
     company: "",
     service: "custom-software",
-    budget: "$5,000 - $10,000",
+    budget: "Not sure yet",
     message: "",
+    website: "",
   });
 
   const [submitted, setSubmitted] = useState(false);
@@ -36,15 +38,18 @@ export function ContactPage() {
     e.preventDefault();
     setLoading(true);
     try {
-      await submitLead(formState);
+      const result = await submitLead(formState);
+      if (!result.success) return;
       setSubmitted(true);
       setFormState({
         name: "",
         email: "",
+        phone: "",
         company: "",
         service: "custom-software",
-        budget: "$5,000 - $10,000",
+        budget: "Not sure yet",
         message: "",
+        website: "",
       });
     } finally {
       setLoading(false);
@@ -171,7 +176,7 @@ export function ContactPage() {
                       </span>
                       <h2 className="text-2xl font-bold text-foreground">Message Sent Successfully!</h2>
                       <p className="mt-3 text-muted-foreground max-w-md mx-auto">
-                        Thank you for reaching out. A Prowexa technology advisor will contact you within 24 hours to schedule a consultation.
+                        Thank you for reaching out. We have emailed you a confirmation. A member of our team will get back to you shortly.
                       </p>
                       <button
                         onClick={() => setSubmitted(false)}
@@ -210,7 +215,29 @@ export function ContactPage() {
                         </div>
                       </div>
 
+                      <input
+                        type="text"
+                        tabIndex={-1}
+                        autoComplete="off"
+                        value={formState.website}
+                        onChange={(e) => setFormState({ ...formState, website: e.target.value })}
+                        className="hidden"
+                        aria-hidden="true"
+                      />
+
                       <div className="grid gap-6 sm:grid-cols-2">
+                        <div className="space-y-2">
+                          <label htmlFor="phone" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Phone / WhatsApp</label>
+                          <input
+                            type="tel"
+                            id="phone"
+                            autoComplete="tel"
+                            placeholder="e.g. +91 98765 43210"
+                            value={formState.phone}
+                            onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
+                            className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none transition"
+                          />
+                        </div>
                         <div className="space-y-2">
                           <label htmlFor="company" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Company Name</label>
                           <input
@@ -222,6 +249,9 @@ export function ContactPage() {
                             className="w-full rounded-xl border border-border bg-surface px-4 py-3 text-sm focus:border-brand focus:ring-1 focus:ring-brand outline-none transition"
                           />
                         </div>
+                      </div>
+
+                      <div className="grid gap-6">
                         <div className="space-y-2">
                           <label htmlFor="service" className="text-xs font-semibold uppercase tracking-wider text-muted-foreground">Service Required *</label>
                           <select
@@ -234,6 +264,8 @@ export function ContactPage() {
                             <option value="web-development">Web Application Development</option>
                             <option value="mobile-app">Mobile App Development</option>
                             <option value="ai-solutions">AI &amp; Machine Learning Solutions</option>
+                            <option value="cloud-devops">Cloud &amp; DevOps</option>
+                            <option value="it-consulting">IT Consulting</option>
                             <option value="academy">Academy &amp; Training Programs</option>
                             <option value="other">Other Inquiry</option>
                           </select>
@@ -241,9 +273,9 @@ export function ContactPage() {
                       </div>
 
                       <div className="space-y-2">
-                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-2">Estimated Budget *</label>
-                        <div className="grid gap-3 grid-cols-2 sm:grid-cols-4">
-                          {["<$5k", "$5k - $10k", "$10k - $25k", "$25k+"].map((budgetOption) => (
+                        <label className="text-xs font-semibold uppercase tracking-wider text-muted-foreground block mb-2">Estimated Budget</label>
+                        <div className="grid gap-3 grid-cols-2 sm:grid-cols-5">
+                          {["<$5k", "$5k - $10k", "$10k - $25k", "$25k+", "Not sure yet"].map((budgetOption) => (
                             <button
                               key={budgetOption}
                               type="button"

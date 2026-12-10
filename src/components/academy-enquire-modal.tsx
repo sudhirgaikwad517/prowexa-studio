@@ -27,15 +27,15 @@ export function AcademyEnquireModal({ isOpen, onClose, defaultCourse = "Java Ful
     e.preventDefault();
     setLoading(true);
     try {
-      await submitLead({
+      const result = await submitLead({
         name: formState.name,
         email: formState.email,
-        company: `Phone: ${formState.phone} | Qualification: ${formState.qualification}`,
+        phone: formState.phone,
+        company: `Qualification: ${formState.qualification}`,
         service: `academy-enquiry: ${formState.course}`,
-        budget: "Academy Student Inquiry",
         message: formState.message || `Interested in enrolling for ${formState.course}`,
       });
-      setSubmitted(true);
+      if (result.success) setSubmitted(true);
     } finally {
       setLoading(false);
     }

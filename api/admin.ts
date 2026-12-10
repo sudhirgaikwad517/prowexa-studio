@@ -2,6 +2,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import { query } from "./_lib/db.js";
 import { requireAdmin } from "./_lib/auth.js";
 import { getBody, handleServerError, queryParam, requireDatabase, sendError, str } from "./_lib/http.js";
+import { LEAD_STATUSES, UUID_RE, logActivity } from "./_lib/activity.js";
 
 const TABLES = {
   leads: "leads",
@@ -11,8 +12,6 @@ const TABLES = {
 } as const;
 type Resource = keyof typeof TABLES;
 
-const UUID_RE = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
-const LEAD_STATUSES = ["new", "contacted", "archived"];
 
 function strList(value: unknown, maxItems = 30) {
   return Array.isArray(value) ? value.map((v) => str(v, 500)).filter(Boolean).slice(0, maxItems) : [];
@@ -23,7 +22,7 @@ function slugify(text: string) {
 }
 
 // GET    /api/admin?resource=...            -> all rows
-// PATCH  /api/admin?resource=...&id=...     -> { status } for leads, { is_published } otherwise
+// PATCH  /api/admin?resource=...&id=...     -> { status?, notes? } for leads, { is_published } otherwise
 // DELETE /api/admin?resource=...&id=...
 // POST   /api/admin?resource=case-studies   -> create or update a case study
 export default async function handler(req: VercelRequest, res: VercelResponse) {
@@ -31,7 +30,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireDatabase(res)) return;
 
   try {
-    if (!(await requireAdmin(req, res))) return;
+    const admin = await requireAdmin(req, res);
+    if (!admin) return;
 
     const resource = queryParam(req, "resource") as Resource;
     const table = TABLES[resource];
@@ -47,14 +47,29 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
 
       if (req.method === "DELETE") {
         await query(`DELETE FROM ${table} WHERE id = $1`, [id]);
+        if (resource === "leads") await query("DELETE FROM activity WHERE entity_type = 'lead' AND entity_id = $1", [id]);
         return res.json({ success: true });
       }
 
       const body = getBody(req);
       if (resource === "leads") {
-        const status = str(body.status, 20);
-        if (!LEAD_STATUSES.includes(status)) return sendError(res, 400, "Invalid status");
-        await query("UPDATE leads SET status = $2 WHERE id = $1", [id, status]);
+        const current = await query<{ status: string; notes: string }>("SELECT status, notes FROM leads WHERE id = $1", [id]);
+        if (!current[0]) return sendError(res, 404, "Lead not found");
+        if (body.status !== undefined) {
+          const status = str(body.status, 20);
+          if (!(LEAD_STATUSES as readonly string[]).includes(status)) return sendError(res, 400, "Invalid status");
+          if (status !== current[0].status) {
+            await query("UPDATE leads SET status = $2, updated_at = NOW() WHERE id = $1", [id, status]);
+            await logActivity("lead", id, "status", `Status: ${current[0].status} → ${status}`, { from: current[0].status, to: status }, admin);
+          }
+        }
+        if (body.notes !== undefined) {
+          const notes = str(body.notes, 10000);
+          if (notes !== current[0].notes) {
+            await query("UPDATE leads SET notes = $2, updated_at = NOW() WHERE id = $1", [id, notes]);
+            await logActivity("lead", id, "note", "Internal notes updated", {}, admin);
+          }
+        }
       } else {
         await query(`UPDATE ${table} SET is_published = $2 WHERE id = $1`, [id, Boolean(body.is_published)]);
       }

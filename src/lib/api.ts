@@ -5,10 +5,13 @@ import { apiFetch, jsonBody } from "./http";
 export interface LeadSubmissionData {
   name: string;
   email: string;
+  phone?: string;
   company?: string;
   service: string;
   budget?: string;
   message: string;
+  /** Honeypot: must stay empty. */
+  website?: string;
 }
 
 // Saves the inquiry in Postgres via /api/leads; the server also sends the acknowledgement email.
@@ -17,7 +20,7 @@ export async function submitLead(data: LeadSubmissionData): Promise<{ success: b
 
   const result = await apiFetch("/api/leads", { method: "POST", body: jsonBody(data) });
   if (result.success) {
-    toast.success("Thank you! Your inquiry has been submitted successfully.");
+    toast.success("Thank you! Your inquiry has been submitted.");
     return { success: true, data: result.data };
   }
 

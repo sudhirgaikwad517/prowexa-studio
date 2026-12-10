@@ -1,68 +1,144 @@
-import { useState, type FormEvent } from "react";
-import { submitLead } from "@/lib/api";
-import { X, Send, Briefcase, CheckCircle2, Loader2, Upload } from "lucide-react";
+import { useEffect, useRef, useState, type FormEvent, type ReactNode } from "react";
+import { toast } from "sonner";
+import { X, Send, Briefcase, CheckCircle2, Loader2, Upload, FileText } from "lucide-react";
+import { fileToBase64, submitApplication, type Job } from "@/lib/hiring";
+import { trackContactFormSubmit } from "@/lib/gtag";
 
 interface ApplyJobModalProps {
   isOpen: boolean;
   onClose: () => void;
-  defaultRole?: string;
+  jobs: Job[];
+  /** "" means an open application not tied to a listed role. */
+  defaultJobId?: string;
 }
 
-export function ApplyJobModal({ isOpen, onClose, defaultRole = "Senior Full Stack Engineer" }: ApplyJobModalProps) {
-  const [formState, setFormState] = useState({
-    name: "",
-    email: "",
-    phone: "",
-    role: defaultRole,
-    experience: "1-3 years",
-    portfolioUrl: "",
-    message: "",
-  });
+const MAX_RESUME_MB = 2;
+const ACCEPTED = ".pdf,.doc,.docx";
 
+const emptyForm = {
+  jobId: "",
+  name: "",
+  email: "",
+  phone: "",
+  experience: "1-3 years",
+  currentCompany: "",
+  currentLocation: "",
+  noticePeriod: "Immediate",
+  expectedCtc: "",
+  portfolioUrl: "",
+  coverNote: "",
+  website: "",
+};
+
+const inputClass =
+  "w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition";
+
+function Field({ label, children, hint }: { label: string; children: ReactNode; hint?: string }) {
+  return (
+    <label className="block">
+      <span className="mb-1 block text-xs font-semibold uppercase tracking-wider text-muted-foreground">{label}</span>
+      {children}
+      {hint && <span className="mt-1 block text-[11px] text-muted-foreground">{hint}</span>}
+    </label>
+  );
+}
+
+export function ApplyJobModal({ isOpen, onClose, jobs, defaultJobId = "" }: ApplyJobModalProps) {
+  const [form, setForm] = useState(emptyForm);
+  const [resume, setResume] = useState<File | null>(null);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const fileInput = useRef<HTMLInputElement>(null);
+
+  useEffect(() => {
+    if (isOpen) setForm((f) => ({ ...f, jobId: defaultJobId }));
+  }, [isOpen, defaultJobId]);
+
+  useEffect(() => {
+    if (!isOpen) return;
+    const onKey = (e: KeyboardEvent) => e.key === "Escape" && onClose();
+    window.addEventListener("keydown", onKey);
+    return () => window.removeEventListener("keydown", onKey);
+  }, [isOpen, onClose]);
 
   if (!isOpen) return null;
 
+  const selectedJob = jobs.find((j) => j.id === form.jobId);
+  const roleTitle = selectedJob?.title || "Open Application";
+  const set = (key: keyof typeof emptyForm) => (e: { target: { value: string } }) =>
+    setForm({ ...form, [key]: e.target.value });
+
+  function pickFile(file: File | undefined) {
+    if (!file) return;
+    const ext = file.name.split(".").pop()?.toLowerCase();
+    if (!["pdf", "doc", "docx"].includes(ext || "")) {
+      toast.error("Please upload your resume as a PDF, DOC or DOCX file.");
+      return;
+    }
+    if (file.size > MAX_RESUME_MB * 1024 * 1024) {
+      toast.error(`Resume must be ${MAX_RESUME_MB} MB or smaller.`);
+      return;
+    }
+    setResume(file);
+  }
+
   async function handleSubmit(e: FormEvent) {
     e.preventDefault();
+    if (!resume) {
+      toast.error("Please attach your resume.");
+      return;
+    }
     setLoading(true);
     try {
-      await submitLead({
-        name: formState.name,
-        email: formState.email,
-        company: `Phone: ${formState.phone} | Exp: ${formState.experience}`,
-        service: `job-application: ${formState.role}`,
-        budget: formState.portfolioUrl ? `Portfolio: ${formState.portfolioUrl}` : "Job Applicant",
-        message: formState.message || `Application for ${formState.role}. Portfolio: ${formState.portfolioUrl}`,
+      const result = await submitApplication({
+        job_id: form.jobId || undefined,
+        job_title: roleTitle,
+        name: form.name,
+        email: form.email,
+        phone: form.phone,
+        experience: form.experience,
+        current_company: form.currentCompany,
+        current_location: form.currentLocation,
+        notice_period: form.noticePeriod,
+        expected_ctc: form.expectedCtc,
+        portfolio_url: form.portfolioUrl,
+        cover_note: form.coverNote,
+        resume: { name: resume.name, data: await fileToBase64(resume) },
+        website: form.website,
       });
+      if (!result.success) {
+        toast.error(`${result.error || "Could not submit your application."} You can also email hr@prowexa.com.`);
+        return;
+      }
+      trackContactFormSubmit(`job-application: ${roleTitle}`);
       setSubmitted(true);
+    } catch {
+      toast.error("Could not read the resume file. Please try another file.");
     } finally {
       setLoading(false);
     }
   }
 
-  function handleReset() {
-    setSubmitted(false);
-    setFormState({
-      name: "",
-      email: "",
-      phone: "",
-      role: defaultRole,
-      experience: "1-3 years",
-      portfolioUrl: "",
-      message: "",
-    });
+  function handleClose() {
+    if (submitted) {
+      setSubmitted(false);
+      setForm(emptyForm);
+      setResume(null);
+    }
     onClose();
   }
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-background/80 backdrop-blur-md animate-fade-in">
-      <div className="relative w-full max-w-lg overflow-hidden rounded-3xl border border-border bg-card p-6 md:p-8 shadow-glow transition-all">
-        {/* Close Button */}
+    <div
+      className="fixed inset-0 z-50 flex items-start justify-center overflow-y-auto bg-background/80 p-4 backdrop-blur-md animate-fade-in sm:items-center"
+      role="dialog"
+      aria-modal="true"
+      aria-labelledby="apply-title"
+    >
+      <div className="relative my-8 w-full max-w-2xl rounded-3xl border border-border bg-card p-6 shadow-glow md:p-8">
         <button
-          onClick={onClose}
-          className="absolute top-5 right-5 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted-foreground hover:bg-surface/80 hover:text-foreground transition"
+          onClick={handleClose}
+          className="absolute right-5 top-5 flex h-9 w-9 items-center justify-center rounded-full bg-surface text-muted-foreground transition hover:text-foreground"
           aria-label="Close dialog"
         >
           <X className="h-5 w-5" />
@@ -73,150 +149,159 @@ export function ApplyJobModal({ isOpen, onClose, defaultRole = "Senior Full Stac
             <div className="mx-auto flex h-16 w-16 items-center justify-center rounded-full bg-emerald-500/10 text-emerald-600">
               <CheckCircle2 className="h-10 w-10" />
             </div>
-            <h3 className="mt-4 text-2xl font-bold">Application Submitted!</h3>
-            <p className="mt-2 text-sm text-muted-foreground">
-              Thank you, <span className="font-semibold text-foreground">{formState.name}</span>. Our HR and engineering team will review your profile for the <span className="font-semibold text-brand">{formState.role}</span> role and contact you via email.
+            <h3 className="mt-4 text-2xl font-bold">Application submitted</h3>
+            <p className="mx-auto mt-2 max-w-md text-sm text-muted-foreground">
+              Thank you, <span className="font-semibold text-foreground">{form.name}</span>. We have received your
+              application for <span className="font-semibold text-brand">{roleTitle}</span> and sent a confirmation to{" "}
+              <span className="font-semibold text-foreground">{form.email}</span>. Our hiring team will contact you if
+              your profile matches.
             </p>
             <button
-              onClick={handleReset}
-              className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-brand px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow hover:opacity-90 transition"
+              onClick={handleClose}
+              className="mt-6 inline-flex items-center gap-2 rounded-full bg-gradient-brand px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow transition hover:opacity-90"
             >
               Done
             </button>
           </div>
         ) : (
           <div>
-            <div className="flex items-center gap-3">
-              <span className="flex h-10 w-10 items-center justify-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-glow">
+            <div className="flex items-center gap-3 pr-10">
+              <span className="flex h-10 w-10 flex-none items-center justify-center rounded-2xl bg-gradient-brand text-primary-foreground shadow-glow">
                 <Briefcase className="h-5 w-5" />
               </span>
               <div>
-                <h3 className="text-xl font-bold">Job Application Form</h3>
-                <p className="text-xs text-muted-foreground">Apply for open tech positions at Prowexa Technologies</p>
+                <h3 id="apply-title" className="text-xl font-bold">
+                  Apply: {roleTitle}
+                </h3>
+                <p className="text-xs text-muted-foreground">Fields marked * are required. It takes about 2 minutes.</p>
               </div>
             </div>
 
             <form onSubmit={handleSubmit} className="mt-6 space-y-4">
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Full Name *
-                </label>
-                <input
-                  type="text"
-                  required
-                  placeholder="e.g. Rahul Sharma"
-                  value={formState.name}
-                  onChange={(e) => setFormState({ ...formState, name: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
-                />
-              </div>
+              {/* Honeypot for bots, hidden from people and screen readers */}
+              <input
+                type="text"
+                tabIndex={-1}
+                autoComplete="off"
+                value={form.website}
+                onChange={set("website")}
+                className="hidden"
+                aria-hidden="true"
+              />
+
+              <Field label="Position *">
+                <select value={form.jobId} onChange={set("jobId")} className={inputClass}>
+                  {jobs.map((job) => (
+                    <option key={job.id} value={job.id}>
+                      {job.title} ({job.location})
+                    </option>
+                  ))}
+                  <option value="">Open application / other role</option>
+                </select>
+              </Field>
 
               <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Email Address *
-                  </label>
+                <Field label="Full name *">
+                  <input required autoComplete="name" placeholder="e.g. Rahul Sharma" value={form.name} onChange={set("name")} className={inputClass} />
+                </Field>
+                <Field label="Email *">
+                  <input required type="email" autoComplete="email" placeholder="rahul@example.com" value={form.email} onChange={set("email")} className={inputClass} />
+                </Field>
+                <Field label="Phone / WhatsApp *">
+                  <input required type="tel" autoComplete="tel" placeholder="+91 98765 43210" value={form.phone} onChange={set("phone")} className={inputClass} />
+                </Field>
+                <Field label="Total experience *">
+                  <select value={form.experience} onChange={set("experience")} className={inputClass}>
+                    <option value="Fresher">Fresher / student</option>
+                    <option value="Less than 1 year">Less than 1 year</option>
+                    <option value="1-3 years">1 - 3 years</option>
+                    <option value="3-5 years">3 - 5 years</option>
+                    <option value="5-8 years">5 - 8 years</option>
+                    <option value="8+ years">8+ years</option>
+                  </select>
+                </Field>
+                <Field label="Current company">
+                  <input placeholder="Leave blank if not working" value={form.currentCompany} onChange={set("currentCompany")} className={inputClass} />
+                </Field>
+                <Field label="Current location *">
+                  <input required placeholder="e.g. Pune" value={form.currentLocation} onChange={set("currentLocation")} className={inputClass} />
+                </Field>
+                <Field label="Notice period *">
+                  <select value={form.noticePeriod} onChange={set("noticePeriod")} className={inputClass}>
+                    <option>Immediate</option>
+                    <option>15 days</option>
+                    <option>30 days</option>
+                    <option>60 days</option>
+                    <option>90 days</option>
+                  </select>
+                </Field>
+                <Field label="Expected CTC (per year)">
+                  <input placeholder="e.g. 6 LPA" value={form.expectedCtc} onChange={set("expectedCtc")} className={inputClass} />
+                </Field>
+              </div>
+
+              <Field label="LinkedIn / GitHub / portfolio URL">
+                <input type="url" placeholder="https://linkedin.com/in/username" value={form.portfolioUrl} onChange={set("portfolioUrl")} className={inputClass} />
+              </Field>
+
+              <Field label="Resume *" hint={`PDF, DOC or DOCX, up to ${MAX_RESUME_MB} MB`}>
+                <div
+                  onDragOver={(e) => e.preventDefault()}
+                  onDrop={(e) => {
+                    e.preventDefault();
+                    pickFile(e.dataTransfer.files?.[0]);
+                  }}
+                  className="flex items-center gap-3 rounded-xl border border-dashed border-border bg-surface px-4 py-3"
+                >
+                  {resume ? <FileText className="h-5 w-5 flex-none text-brand" /> : <Upload className="h-5 w-5 flex-none text-muted-foreground" />}
+                  <span className="min-w-0 flex-1 truncate text-sm">
+                    {resume ? `${resume.name} (${(resume.size / 1024).toFixed(0)} KB)` : "Drag your resume here or choose a file"}
+                  </span>
+                  <button
+                    type="button"
+                    onClick={() => fileInput.current?.click()}
+                    className="rounded-full border border-border bg-card px-4 py-1.5 text-xs font-semibold transition hover:border-brand"
+                  >
+                    {resume ? "Change" : "Choose file"}
+                  </button>
                   <input
-                    type="email"
-                    required
-                    placeholder="rahul@example.com"
-                    value={formState.email}
-                    onChange={(e) => setFormState({ ...formState, email: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
+                    ref={fileInput}
+                    type="file"
+                    accept={ACCEPTED}
+                    className="hidden"
+                    onChange={(e) => pickFile(e.target.files?.[0])}
                   />
                 </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Phone / WhatsApp *
-                  </label>
-                  <input
-                    type="tel"
-                    required
-                    placeholder="+91 98765 43210"
-                    value={formState.phone}
-                    onChange={(e) => setFormState({ ...formState, phone: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
-                  />
-                </div>
-              </div>
+              </Field>
 
-              <div className="grid gap-4 sm:grid-cols-2">
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Position Applied For *
-                  </label>
-                  <select
-                    value={formState.role}
-                    onChange={(e) => setFormState({ ...formState, role: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
-                  >
-                    <option value="Senior Full Stack Engineer">Senior Full Stack Engineer</option>
-                    <option value="Product Designer (UI/UX)">Product Designer (UI/UX)</option>
-                    <option value="AI / ML Engineer">AI / ML Engineer</option>
-                    <option value="Open Role Application">Open Role / Other</option>
-                  </select>
-                </div>
-                <div>
-                  <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                    Experience Level *
-                  </label>
-                  <select
-                    value={formState.experience}
-                    onChange={(e) => setFormState({ ...formState, experience: e.target.value })}
-                    className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
-                  >
-                    <option value="Fresh Graduate">Fresh Graduate / Student</option>
-                    <option value="1-3 years">1 - 3 Years</option>
-                    <option value="3-5 years">3 - 5 Years</option>
-                    <option value="5+ years">5+ Years Senior</option>
-                  </select>
-                </div>
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  LinkedIn / GitHub / Portfolio URL *
-                </label>
-                <input
-                  type="url"
-                  required
-                  placeholder="https://linkedin.com/in/username or https://github.com/username"
-                  value={formState.portfolioUrl}
-                  onChange={(e) => setFormState({ ...formState, portfolioUrl: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
-                />
-              </div>
-
-              <div>
-                <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                  Cover Note / Key Projects (Optional)
-                </label>
+              <Field label="Cover note">
                 <textarea
                   rows={3}
-                  placeholder="Tell us about your tech stack expertise and past project achievements..."
-                  value={formState.message}
-                  onChange={(e) => setFormState({ ...formState, message: e.target.value })}
-                  className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition resize-none"
+                  placeholder="Tell us about your skills, key projects and why you want to join Prowexa"
+                  value={form.coverNote}
+                  onChange={set("coverNote")}
+                  className={`${inputClass} resize-none`}
                 />
-              </div>
+              </Field>
 
               <button
                 type="submit"
                 disabled={loading}
-                className="w-full inline-flex items-center justify-center gap-2 rounded-xl bg-gradient-brand px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow hover:opacity-90 transition disabled:opacity-50"
+                className="inline-flex w-full items-center justify-center gap-2 rounded-xl bg-gradient-brand px-6 py-3 text-sm font-semibold text-primary-foreground shadow-glow transition hover:opacity-90 disabled:opacity-50"
               >
                 {loading ? (
                   <>
-                    <Loader2 className="h-4 w-4 animate-spin" />
-                    Submitting Application...
+                    <Loader2 className="h-4 w-4 animate-spin" /> Submitting...
                   </>
                 ) : (
                   <>
-                    <Send className="h-4 w-4" />
-                    Submit Job Application
+                    <Send className="h-4 w-4" /> Submit application
                   </>
                 )}
               </button>
+              <p className="text-center text-[11px] text-muted-foreground">
+                Your details are used only for hiring at Prowexa Technologies.
+              </p>
             </form>
           </div>
         )}
