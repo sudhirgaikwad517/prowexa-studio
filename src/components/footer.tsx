@@ -1,6 +1,6 @@
 import type { MouseEvent, ReactNode } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
-import { ArrowRight, Award, Clock, Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
+import { ArrowRight, Award, BadgeCheck, Clock, Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import logo from "@/assets/prowexa-logo.webp";
 import { scrollToSection } from "@/utils/scroll";
 
@@ -146,6 +146,31 @@ export function Footer() {
               </a>
             ))}
           </div>
+          {/* Verified business identifiers */}
+          <div className="mt-6 flex flex-wrap gap-3">
+            <a
+              href="https://clutch.co/profile/prowexa-technologies-private"
+              target="_blank"
+              rel="noopener noreferrer"
+              className="inline-flex items-center gap-2.5 rounded-xl border border-white/15 px-3.5 py-2 transition hover:border-brand"
+            >
+              <Award className="h-5 w-5 flex-none text-brand" />
+              <span className="leading-tight">
+                <span className="block text-[10px] uppercase tracking-wider text-ink-muted">Reviewed on</span>
+                <span className="block text-sm font-semibold text-ink-foreground">Clutch</span>
+              </span>
+            </a>
+            <div
+              className="inline-flex items-center gap-2.5 rounded-xl border border-white/15 px-3.5 py-2"
+              title="Dun & Bradstreet D-U-N-S Number: PROWEXA TECHNOLOGIES PRIVATE LIMITED"
+            >
+              <BadgeCheck className="h-5 w-5 flex-none text-brand" />
+              <span className="leading-tight">
+                <span className="block text-[10px] uppercase tracking-wider text-ink-muted">D&amp;B D-U-N-S® Registered</span>
+                <span className="block text-sm font-semibold tabular-nums text-ink-foreground">771963934</span>
+              </span>
+            </div>
+          </div>
         </div>
 
         <div className="lg:col-span-3">
@@ -196,7 +221,7 @@ export function Footer() {
       {/* Bottom bar */}
       <div className="border-t border-white/10">
         <div className="mx-auto flex max-w-7xl flex-col gap-3 px-6 py-6 text-xs text-ink-muted md:flex-row md:items-center md:justify-between">
-          <p>© {new Date().getFullYear()} Prowexa Technologies Pvt. Ltd. All rights reserved.</p>
+          <p>© {new Date().getFullYear()} Prowexa Technologies Pvt. Ltd. All rights reserved. · D-U-N-S® 771963934</p>
           <div className="flex flex-wrap items-center gap-x-5 gap-y-2">
             {SOCIAL_LINKS.map((s) => (
               <a key={s.label} href={s.href} target="_blank" rel="noopener noreferrer" className={linkClass}>

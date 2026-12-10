@@ -152,6 +152,8 @@ function jobPostingSchema(job: any, url: string) {
     hiringOrganization: {
       "@type": "Organization",
       name: "Prowexa Technologies Pvt. Ltd.",
+      legalName: "PROWEXA TECHNOLOGIES PRIVATE LIMITED",
+      duns: "771963934",
       sameAs: SITE,
       logo: `${SITE}/logo.png`,
     },
