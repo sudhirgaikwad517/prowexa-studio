@@ -19,6 +19,7 @@ import { SiteHeader } from "./site-header";
 import { Footer } from "./footer";
 import { SEOHead } from "./seo-head";
 import { ApplyJobModal } from "./apply-job-modal";
+import { ShareJobButton } from "./share-job-button";
 
 export function CareersPage() {
   const [isApplyModalOpen, setIsApplyModalOpen] = useState(false);
@@ -26,11 +27,21 @@ export function CareersPage() {
   const [jobs, setJobs] = useState<Job[] | null>(null);
   const [loadFailed, setLoadFailed] = useState(false);
   const [expanded, setExpanded] = useState<string | null>(null);
+  const [sharedJobId, setSharedJobId] = useState<string | null>(null);
 
   useEffect(() => {
     fetchOpenJobs().then((data) => {
       if (data === null) setLoadFailed(true);
       setJobs(data || []);
+      // A shared link (/careers?job=<id>) opens straight to that opening.
+      const shared = new URLSearchParams(window.location.search).get("job");
+      if (shared && data?.some((j) => j.id === shared)) {
+        setSharedJobId(shared);
+        setExpanded(shared);
+        requestAnimationFrame(() =>
+          document.getElementById(`job-${shared}`)?.scrollIntoView({ behavior: "smooth", block: "center" }),
+        );
+      }
     });
   }, []);
 
@@ -161,7 +172,10 @@ export function CareersPage() {
                   return (
                     <article
                       key={job.id}
-                      className="group relative overflow-hidden rounded-3xl border border-border bg-card p-6 md:p-8 shadow-card hover:border-purple-500/50 transition-all duration-300"
+                      id={`job-${job.id}`}
+                      className={`group relative scroll-mt-28 overflow-hidden rounded-3xl border bg-card p-6 md:p-8 shadow-card hover:border-purple-500/50 transition-all duration-300 ${
+                        sharedJobId === job.id ? "border-brand ring-2 ring-brand/30" : "border-border"
+                      }`}
                     >
                       <div className="flex flex-col md:flex-row md:items-center justify-between gap-6">
                         <div className="flex-1">
@@ -200,6 +214,7 @@ export function CareersPage() {
                           >
                             Apply Now <ArrowRight className="h-4 w-4" />
                           </button>
+                          <ShareJobButton job={job} />
                           {hasDetails && (
                             <button
                               onClick={() => setExpanded(isOpen ? null : job.id)}

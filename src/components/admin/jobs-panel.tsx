@@ -4,6 +4,7 @@ import { Eye, EyeOff, Loader2, MapPin, Pencil, Plus, Trash2, Users } from "lucid
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog";
 import { deleteJob, saveJob, setJobOpen, type Job } from "@/lib/hiring";
 import { Field, Pill, formatDate, inputClass } from "./shared";
+import { ShareJobButton } from "../share-job-button";
 
 const emptyJob = {
   id: "",
@@ -123,6 +124,12 @@ export function JobsPanel({ jobs, onChange, onViewApplications }: { jobs: Job[];
                   <Users className="h-3.5 w-3.5" /> {job.application_count || 0} applications
                   {job.new_count ? <span className="rounded-full bg-sky-500/15 px-1.5 text-sky-700">{job.new_count} new</span> : null}
                 </button>
+                {job.is_open && (
+                  <ShareJobButton
+                    job={job}
+                    className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-brand"
+                  />
+                )}
                 <button onClick={() => setForm(toForm(job))} className="inline-flex items-center gap-1.5 rounded-lg border border-border px-3 py-2 text-xs font-semibold hover:border-brand">
                   <Pencil className="h-3.5 w-3.5" /> Edit
                 </button>
