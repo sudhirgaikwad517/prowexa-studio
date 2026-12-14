@@ -96,6 +96,7 @@ export function SEOHead({
 export const defaultOrganizationSchema = {
   "@context": "https://schema.org",
   "@type": "Organization",
+  "@id": "https://www.prowexa.com/#organization",
   "name": "Prowexa Technologies Pvt. Ltd.",
   "legalName": "PROWEXA TECHNOLOGIES PRIVATE LIMITED",
   "duns": "771963934",
@@ -136,12 +137,23 @@ export const defaultOrganizationSchema = {
   ]
 };
 
+export const defaultWebSiteSchema = {
+  "@context": "https://schema.org",
+  "@type": "WebSite",
+  "@id": "https://www.prowexa.com/#website",
+  "url": "https://www.prowexa.com",
+  "name": "Prowexa Technologies",
+  "inLanguage": "en-IN",
+  "publisher": { "@id": "https://www.prowexa.com/#organization" }
+};
+
 export const defaultLocalBusinessSchema = {
   "@context": "https://schema.org",
   "@type": "LocalBusiness",
   "name": "Prowexa Technologies",
   "image": "https://www.prowexa.com/og-image.jpg",
-  "@id": "https://www.prowexa.com/#organization",
+  "@id": "https://www.prowexa.com/#localbusiness",
+  "parentOrganization": { "@id": "https://www.prowexa.com/#organization" },
   "url": "https://www.prowexa.com",
   "telephone": "+917030347209",
   "priceRange": "$$",

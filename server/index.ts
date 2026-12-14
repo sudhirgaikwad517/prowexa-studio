@@ -7,7 +7,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import admin from "../api/admin.js";
 import applications from "../api/applications.js";
 import auth from "../api/auth.js";
-import content from "../api/content.js";
+import content, { getPublishedCounts, type PublishedCounts } from "../api/content.js";
 import health from "../api/health.js";
 import hiring from "../api/hiring.js";
 import jobs, { PUBLIC_JOB_COLUMNS } from "../api/jobs.js";
@@ -87,7 +87,7 @@ function resolveStatic(urlPath: string): string | null {
 }
 
 // Routes that exist only in the browser (no prerendered file): blog posts come from the database.
-const CLIENT_ONLY_ROUTES = [/^\/admin\/?$/, /^\/blogs\/[a-z0-9-]+\/?$/i];
+const CLIENT_ONLY_ROUTES = [/^\/admin\/?$/];
 
 function serveStatic(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
   // Prerendered pages are served as files. Client-only routes get the empty app shell; anything
@@ -217,6 +217,40 @@ async function serveJobPage(req: http.IncomingMessage, res: http.ServerResponse,
 // The static sitemap plus one entry per open job.
 async function serveSitemap(req: http.IncomingMessage, res: http.ServerResponse) {
   let xml = fs.readFileSync(path.join(DIST, "sitemap.xml"), "utf-8");
+  const counts = await publishedCounts();
+  if (counts) {
+    for (const [page, key] of Object.entries(SECTION_PAGES)) {
+      if (counts[key] > 0) continue;
+      const loc = `<loc>${SITE}${page}</loc>`;
+      const at = xml.indexOf(loc);
+      if (at === -1) continue;
+      const start = xml.lastIndexOf("<url>", at);
+      const end = xml.indexOf("</url>", at) + "</url>".length;
+      xml = xml.slice(0, start).trimEnd() + xml.slice(end);
+    }
+    if (counts.blogs > 0) {
+      try {
+        const { rows } = await getPool().query(
+          "SELECT slug, COALESCE(published_at, created_at) AS changed FROM blogs WHERE is_published = true",
+        );
+        const posts = rows
+          .map((b: any) => `  <url>
+    <loc>${SITE}/blogs/${b.slug}</loc>
+    <lastmod>${new Date(b.changed).toISOString().slice(0, 10)}</lastmod>
+  </url>
+`)
+          .join("");
+        const index = xml.includes(`<loc>${SITE}/blogs</loc>`) ? "" : `  <url>
+    <loc>${SITE}/blogs</loc>
+    <changefreq>weekly</changefreq>
+  </url>
+`;
+        xml = xml.replace("</urlset>", `${index}${posts}</urlset>`);
+      } catch (err) {
+        console.error("[server] sitemap blog lookup failed", err);
+      }
+    }
+  }
   if (hasDatabase()) {
     try {
       const { rows } = await getPool().query(
@@ -236,6 +270,91 @@ async function serveSitemap(req: http.IncomingMessage, res: http.ServerResponse)
   res.setHeader("Content-Type", "application/xml; charset=utf-8");
   res.setHeader("Cache-Control", "public, max-age=300");
   res.end(req.method === "HEAD" ? undefined : xml);
+}
+
+// ---------------------------------------------------------------------------------------------
+// Content sections (case studies, testimonials, blogs) come from the database. While a section has
+// nothing published, its page is kept out of search (noindex + not in the sitemap) and menus hide it.
+let countsCache: { at: number; value: PublishedCounts | null } = { at: 0, value: null };
+
+async function publishedCounts(): Promise<PublishedCounts | null> {
+  if (!hasDatabase()) return null;
+  if (Date.now() - countsCache.at < 60_000) return countsCache.value;
+  try {
+    countsCache = { at: Date.now(), value: await getPublishedCounts() };
+  } catch (err) {
+    console.error("[server] content count lookup failed", err);
+    countsCache = { at: Date.now(), value: null };
+  }
+  return countsCache.value;
+}
+
+const SECTION_PAGES: Record<string, keyof PublishedCounts> = {
+  "/blogs": "blogs",
+  "/testimonials": "testimonials",
+  "/case-studies": "caseStudies",
+};
+
+function sendHtml(req: http.IncomingMessage, res: http.ServerResponse, html: string) {
+  res.setHeader("Content-Type", "text/html; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=0, must-revalidate");
+  res.end(req.method === "HEAD" ? undefined : html);
+}
+
+const NOINDEX_META = '<meta name="robots" content="noindex, follow" />';
+
+/** Prerendered section page; adds noindex while the section is empty. */
+async function serveSectionPage(req: http.IncomingMessage, res: http.ServerResponse, pathname: string) {
+  const file = resolveStatic(pathname);
+  if (!file) return serveStatic(req, res, pathname);
+  let html = fs.readFileSync(file, "utf-8");
+  const counts = await publishedCounts();
+  if (counts && counts[SECTION_PAGES[pathname]] === 0) {
+    html = html.replace("</head>", `${NOINDEX_META}\n</head>`);
+    res.setHeader("X-Robots-Tag", "noindex, follow");
+  }
+  sendHtml(req, res, html);
+}
+
+/** Blog posts: real 404 for slugs that are not published. */
+async function serveBlogPost(req: http.IncomingMessage, res: http.ServerResponse, slug: string) {
+  const html = fs.readFileSync(path.join(DIST, "_shell.html"), "utf-8");
+  if (hasDatabase()) {
+    try {
+      const { rows } = await getPool().query("SELECT 1 FROM blogs WHERE slug = $1 AND is_published = true", [slug]);
+      if (!rows[0]) res.statusCode = 404;
+    } catch (err) {
+      console.error("[server] blog lookup failed", err);
+    }
+  }
+  sendHtml(req, res, html);
+}
+
+/** Careers page: open roles are loaded in the browser, so list them in the HTML too for crawlers. */
+async function serveCareersPage(req: http.IncomingMessage, res: http.ServerResponse) {
+  const file = resolveStatic("/careers");
+  if (!file) return serveStatic(req, res, "/careers");
+  let html = fs.readFileSync(file, "utf-8");
+  if (hasDatabase()) {
+    try {
+      const { rows } = await getPool().query(
+        "SELECT slug, title, location, employment_type FROM jobs WHERE is_open = true AND slug IS NOT NULL ORDER BY sort_order, created_at DESC",
+      );
+      if (rows.length) {
+        const items = rows
+          .map(
+            (j: any) =>
+              `<li><a href="/careers/${escAttr(j.slug)}">${escHtml(j.title)}</a> (${escHtml(j.employment_type)}, ${escHtml(j.location)})</li>`,
+          )
+          .join("");
+        const list = `<nav aria-label="Open positions" class="mx-auto max-w-7xl px-6 pb-12"><h2 class="text-lg font-semibold">Open positions</h2><ul class="mt-2 list-disc pl-5 text-sm">${items}</ul></nav>`;
+        html = html.replace("<footer", `${list}<footer`);
+      }
+    } catch (err) {
+      console.error("[server] careers job list failed", err);
+    }
+  }
+  sendHtml(req, res, html);
 }
 
 async function readBody(req: http.IncomingMessage, limit = MAX_BODY): Promise<string> {
@@ -303,6 +422,11 @@ const server = http.createServer(async (req, res) => {
     if (url.pathname === "/sitemap.xml") return await serveSitemap(req, res);
     const jobMatch = url.pathname.match(JOB_ROUTE);
     if (jobMatch) return await serveJobPage(req, res, jobMatch[1]);
+    const page = url.pathname.replace(/\/+$/, "") || "/";
+    if (page === "/careers") return await serveCareersPage(req, res);
+    if (SECTION_PAGES[page]) return await serveSectionPage(req, res, page);
+    const blogMatch = page.match(/^\/blogs\/([a-z0-9-]{1,160})$/i);
+    if (blogMatch) return await serveBlogPost(req, res, blogMatch[1].toLowerCase());
     serveStatic(req, res, url.pathname);
   } catch (err: any) {
     console.error("[server] request failed:", err?.message);

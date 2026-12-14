@@ -1,4 +1,5 @@
 import { useState } from "react";
+import { usePublishedCounts, visibleContentLinks } from "@/lib/content-counts";
 import type { MouseEvent } from "react";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import logoPurple from "@/assets/prowexa-logo-purple.webp";
@@ -20,13 +21,15 @@ export function SiteHeader() {
     { label: "Industries", target: "industries" },
   ];
 
-  const pageLinks = [
+  const counts = usePublishedCounts();
+  const allPageLinks = [
     { label: "Portfolio", to: "/portfolio" as const },
     { label: "Case Studies", to: "/case-studies" as const },
     { label: "Blogs", to: "/blogs" as const },
     { label: "Academy", to: "/academy" as const },
     { label: "Testimonials", to: "/testimonials" as const },
   ];
+  const pageLinks = visibleContentLinks(allPageLinks, counts);
 
   function handleHomeNavClick(event: MouseEvent, target: string) {
     event.preventDefault();

@@ -96,6 +96,14 @@ export function BlogsPage() {
         {/* Blogs Grid */}
         <section className="py-12 md:py-16 bg-surface/30">
           <div className="mx-auto max-w-7xl px-6">
+            {!loading && blogs.length === 0 && (
+              <div className="mx-auto max-w-xl rounded-3xl border border-dashed border-border p-10 text-center">
+                <h2 className="text-xl font-bold">Articles are on the way</h2>
+                <p className="mt-2 text-sm text-muted-foreground">
+                  Our engineers are writing the first posts. Have something to share? Submit a post above.
+                </p>
+              </div>
+            )}
             <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
               {blogs.map((b) => (
                 <div

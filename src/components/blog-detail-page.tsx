@@ -3,7 +3,7 @@ import { Link, useParams } from "@tanstack/react-router";
 import { SiteHeader } from "./site-header";
 import { Footer } from "./footer";
 import { SEOHead } from "./seo-head";
-import { fetchPublishedBlogs, fallbackBlogs, type BlogData } from "@/lib/blogs";
+import { fetchPublishedBlogs, type BlogData } from "@/lib/blogs";
 import { toast } from "sonner";
 import {
   Calendar,
@@ -37,7 +37,7 @@ export function BlogDetailPage() {
   async function loadBlogDetail() {
     setLoading(true);
     const allBlogs = await fetchPublishedBlogs();
-    const found = allBlogs.find((b) => b.slug === slug) || fallbackBlogs.find((b) => b.slug === slug) || fallbackBlogs[0];
+    const found = allBlogs.find((b) => b.slug === slug) || null;
     setBlog(found);
     setLoading(false);
   }

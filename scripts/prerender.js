@@ -37,7 +37,7 @@ const routes = [
   },
   {
     path: "/academy",
-    title: "Prowexa Academy | Tech Courses & Software Development Internships Pune",
+    title: "Prowexa Academy | Software Courses & Internships in Pune",
     description: "Bridge academia and industry with Prowexa Academy. Practical training in Java Full Stack, MERN Stack, React Native, AI & Data Science in Pune.",
     canonical: "https://www.prowexa.com/academy"
   },

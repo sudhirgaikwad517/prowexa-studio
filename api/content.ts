@@ -12,6 +12,22 @@ function slugify(text: string) {
 
 // GET  /api/content?type=blogs|testimonials|case-studies  -> published items
 // POST /api/content?type=blogs|testimonials               -> public submission (hidden until approved)
+export interface PublishedCounts {
+  blogs: number;
+  testimonials: number;
+  caseStudies: number;
+}
+
+/** How many published items each content section has; empty sections are hidden from menus and search. */
+export async function getPublishedCounts(): Promise<PublishedCounts> {
+  const [row] = await query<{ blogs: number; testimonials: number; case_studies: number }>(
+    `SELECT (SELECT COUNT(*)::int FROM blogs WHERE is_published = true) AS blogs,
+            (SELECT COUNT(*)::int FROM testimonials WHERE is_published = true) AS testimonials,
+            (SELECT COUNT(*)::int FROM case_studies WHERE is_published = true) AS case_studies`,
+  );
+  return { blogs: row.blogs, testimonials: row.testimonials, caseStudies: row.case_studies };
+}
+
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   if (!requireDatabase(res)) return;
   const type = queryParam(req, "type");
@@ -19,6 +35,9 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
   try {
     if (req.method === "GET") {
       res.setHeader("Cache-Control", "public, max-age=60, stale-while-revalidate=300");
+      if (type === "summary") {
+        return res.json({ success: true, data: await getPublishedCounts() });
+      }
       if (type === "blogs") {
         return res.json({
           success: true,

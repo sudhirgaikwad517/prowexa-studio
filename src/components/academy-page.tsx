@@ -96,7 +96,7 @@ export function AcademyPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEOHead
-        title="Prowexa Academy | Tech Courses & Software Development Internships Pune"
+        title="Prowexa Academy | Software Courses & Internships in Pune"
         description="Bridge academia and industry with Prowexa Academy. Practical training in Java Full Stack, MERN Stack, React Native, AI & Data Science in Pune."
         canonicalUrl="https://www.prowexa.com/academy"
       />

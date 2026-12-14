@@ -13,34 +13,10 @@ export interface BlogData {
   created_at?: string;
 }
 
-export const fallbackBlogs: BlogData[] = [
-  {
-    id: "b-1",
-    title: "Building Microservices with React 19, Vite & PostgreSQL",
-    slug: "building-microservices-react19-supabase",
-    description: "Learn how we architect high-throughput digital platforms with pre-rendering and real-time database syncing.",
-    content: "Building modern scalable applications requires separating concerns between static pre-rendered routes and dynamic API workloads...",
-    cover_image: "/assets/hero-bg.webp",
-    author: "Prowexa Lead Architect",
-    is_published: true,
-    published_at: new Date().toISOString(),
-  },
-  {
-    id: "b-2",
-    title: "AI Integration in Modern ERP Systems: Lessons Learned",
-    slug: "ai-integration-modern-erp-systems",
-    description: "Discover practical strategies for integrating LLMs and generative AI tools into enterprise workflows safely.",
-    content: "Generative AI is transforming enterprise resource planning by automating invoice extraction, predictive logistics, and natural language reporting...",
-    cover_image: "/assets/hero-city.webp",
-    author: "Prowexa AI Research Team",
-    is_published: true,
-    published_at: new Date().toISOString(),
-  },
-];
 
 export async function fetchPublishedBlogs(): Promise<BlogData[]> {
   const result = await apiFetch<BlogData[]>("/api/content?type=blogs");
-  return result.data && result.data.length > 0 ? result.data : fallbackBlogs;
+  return result.data || [];
 }
 
 export async function fetchAllBlogsAdmin(): Promise<BlogData[]> {

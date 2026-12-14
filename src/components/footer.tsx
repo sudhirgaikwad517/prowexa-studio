@@ -1,4 +1,5 @@
 import type { MouseEvent, ReactNode } from "react";
+import { usePublishedCounts, visibleContentLinks } from "@/lib/content-counts";
 import { Link, useLocation, useNavigate } from "@tanstack/react-router";
 import { ArrowRight, Award, BadgeCheck, Clock, Facebook, Instagram, Linkedin, Mail, MapPin, MessageCircle, Phone } from "lucide-react";
 import logo from "@/assets/prowexa-logo.webp";
@@ -67,6 +68,7 @@ function SectionLink({ target, children }: { target: string; children: ReactNode
 }
 
 export function Footer() {
+  const counts = usePublishedCounts();
   return (
     <footer className="bg-ink text-ink-foreground">
       <div className="h-1 bg-gradient-brand" />
@@ -188,7 +190,7 @@ export function Footer() {
             <li>
               <SectionLink target="about">About Us</SectionLink>
             </li>
-            {companyLinks.map((l) => (
+            {visibleContentLinks(companyLinks, counts).map((l) => (
               <li key={l.to}>
                 <Link to={l.to} className={linkClass}>
                   {l.label}

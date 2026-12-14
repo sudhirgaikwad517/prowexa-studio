@@ -4,7 +4,7 @@ import officeReception from "@/assets/office-reception.webp";
 import officeNight from "@/assets/office-night.webp";
 import officeCoding from "@/assets/office-coding.webp";
 import heroImage from "@/assets/office-coding.webp";
-import { SEOHead, defaultOrganizationSchema, defaultLocalBusinessSchema } from "./seo-head";
+import { SEOHead, defaultOrganizationSchema, defaultLocalBusinessSchema, defaultWebSiteSchema } from "./seo-head";
 import { trackWhatsAppClick, trackContactFormSubmit, trackPhoneClick, trackEmailClick } from "@/lib/gtag";
 import {
   ArrowRight,
@@ -49,7 +49,7 @@ export function HomePage() {
       <SEOHead
         title="Prowexa Technologies | Software Development Company in Pune"
         description="Prowexa Technologies Pvt. Ltd. is a software development company in Pune building custom software, web and mobile apps, AI solutions and ERP/CRM systems."
-        structuredData={[defaultOrganizationSchema, defaultLocalBusinessSchema]}
+        structuredData={[defaultOrganizationSchema, defaultLocalBusinessSchema, defaultWebSiteSchema]}
       />
       <Hero />
       <TechStrip />
@@ -109,7 +109,7 @@ function Hero() {
         <div className="max-w-3xl animate-fade-up">
           <div className="inline-flex items-center gap-2 rounded-full border border-white/25 bg-white/10 px-4 py-1.5 text-xs text-white/90 backdrop-blur">
             <Sparkles className="h-3.5 w-3.5 text-brand-glow" />
-            Next-gen product engineering
+            Software development company in Pune
           </div>
           <h1 className="mt-6 text-4xl font-bold tracking-tight md:text-5xl lg:text-6xl text-white">
             Transforming Ideas into<br />
