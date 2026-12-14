@@ -239,12 +239,12 @@ export function AdminPage() {
     setCsForm({
       title: "",
       client: "",
-      industry: "Financial Services / Software",
+      industry: "",
       summary: "",
       challenge: "",
       solution: "",
-      resultsStr: "99.99% system uptime achieved.\nLatency reduced by 74%.\nOperational costs reduced by 40%.",
-      techStackStr: "Node.js, React, TypeScript, PostgreSQL, Redis, Docker",
+      resultsStr: "",
+      techStackStr: "",
       metricKey1: "",
       metricVal1: "",
       metricKey2: "",
@@ -252,9 +252,44 @@ export function AdminPage() {
       metricKey3: "",
       metricVal3: "",
       cover_image: "/assets/hero-bg.webp",
-      is_published: true,
+      is_published: false,
     });
     setShowCaseStudyForm(true);
+  }
+
+  function openEditCaseStudy(cs: CaseStudyData) {
+    const metricEntries = Object.entries(cs.metrics || {});
+    setEditingCaseStudy(cs);
+    setCsForm({
+      title: cs.title,
+      client: cs.client,
+      industry: cs.industry,
+      summary: cs.summary,
+      challenge: cs.challenge,
+      solution: cs.solution,
+      resultsStr: (cs.results || []).join("\n"),
+      techStackStr: (cs.tech_stack || []).join(", "),
+      metricKey1: metricEntries[0]?.[0] || "",
+      metricVal1: String(metricEntries[0]?.[1] ?? ""),
+      metricKey2: metricEntries[1]?.[0] || "",
+      metricVal2: String(metricEntries[1]?.[1] ?? ""),
+      metricKey3: metricEntries[2]?.[0] || "",
+      metricVal3: String(metricEntries[2]?.[1] ?? ""),
+      cover_image: cs.cover_image || "",
+      is_published: cs.is_published !== false,
+    });
+    setShowCaseStudyForm(true);
+    window.scrollTo({ top: 0, behavior: "smooth" });
+  }
+
+  async function toggleCaseStudyPublished(cs: CaseStudyData) {
+    const result = await saveCaseStudy({ ...cs, is_published: !cs.is_published });
+    if (!result.success) {
+      toast.error(result.error || "Action failed. Please try again.");
+      return;
+    }
+    toast.success(cs.is_published ? "Case study moved to drafts" : "Case study is live on the website");
+    loadAdminData();
   }
 
   async function handleCaseStudySave(e: FormEvent) {
@@ -275,7 +310,7 @@ export function AdminPage() {
     const payload: CaseStudyData = {
       id: editingCaseStudy?.id,
       title: csForm.title,
-      slug: csForm.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
+      slug: editingCaseStudy?.slug || csForm.title.toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, ""),
       client: csForm.client,
       industry: csForm.industry,
       summary: csForm.summary,
@@ -284,7 +319,7 @@ export function AdminPage() {
       results,
       tech_stack,
       metrics,
-      cover_image: csForm.cover_image || "/assets/hero-bg.webp",
+      cover_image: csForm.cover_image || undefined,
       is_published: csForm.is_published,
     };
 
@@ -297,7 +332,7 @@ export function AdminPage() {
       return;
 
     }
-    toast.success("Case Study Published Live!");
+    toast.success(csForm.is_published ? "Case study saved and live on the website" : "Case study saved as draft");
     setShowCaseStudyForm(false);
     loadAdminData();
   }
@@ -580,7 +615,7 @@ export function AdminPage() {
                 {showCaseStudyForm && (
                   <div className="rounded-3xl border border-border bg-card p-6 md:p-8 shadow-glow animate-fade-up">
                     <div className="flex items-center justify-between border-b border-border pb-4">
-                      <h3 className="text-lg font-bold">Upload New Case Study</h3>
+                      <h3 className="text-lg font-bold">{editingCaseStudy ? "Edit Case Study" : "New Case Study"}</h3>
                       <button onClick={() => setShowCaseStudyForm(false)} className="text-muted-foreground hover:text-foreground">
                         <X className="h-5 w-5" />
                       </button>
@@ -694,7 +729,7 @@ export function AdminPage() {
                         <textarea
                           rows={3}
                           required
-                          placeholder="99.99% system uptime achieved.&#10;Latency reduced by 74%."
+                          placeholder="Only real, verifiable outcomes. One per line."
                           value={csForm.resultsStr}
                           onChange={(e) => setCsForm({ ...csForm, resultsStr: e.target.value })}
                           className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition resize-none"
@@ -703,17 +738,26 @@ export function AdminPage() {
 
                       <div>
                         <label className="block text-xs font-semibold uppercase tracking-wider text-muted-foreground mb-1">
-                          Tech Stack (Comma-separated) *
+                          Tech Stack (Comma-separated)
                         </label>
                         <input
                           type="text"
-                          required
                           placeholder="Node.js, React, PostgreSQL, Docker, Kubernetes"
                           value={csForm.techStackStr}
                           onChange={(e) => setCsForm({ ...csForm, techStackStr: e.target.value })}
                           className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
                         />
                       </div>
+
+                      <label className="flex items-center gap-2 text-sm">
+                        <input
+                          type="checkbox"
+                          checked={csForm.is_published}
+                          onChange={(e) => setCsForm({ ...csForm, is_published: e.target.checked })}
+                          className="h-4 w-4"
+                        />
+                        Publish on the website (leave unticked to keep as a draft)
+                      </label>
 
                       <div className="flex justify-end gap-3 pt-4 border-t border-border">
                         <button
@@ -727,7 +771,7 @@ export function AdminPage() {
                           type="submit"
                           className="rounded-xl bg-gradient-brand px-6 py-2.5 text-sm font-semibold text-primary-foreground shadow-glow hover:opacity-90 transition"
                         >
-                          Publish Case Study
+                          {csForm.is_published ? "Save & Publish" : "Save Draft"}
                         </button>
                       </div>
                     </form>
@@ -749,7 +793,16 @@ export function AdminPage() {
                       {caseStudies.map((cs) => (
                         <tr key={cs.id} className="hover:bg-surface/30 transition">
                           <td className="px-6 py-4">
-                            <div className="font-semibold text-foreground">{cs.title}</div>
+                            <div className="flex items-center gap-2 font-semibold text-foreground">
+                              {cs.title}
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-[10px] font-bold ${
+                                  cs.is_published ? "bg-emerald-500/10 text-emerald-600" : "bg-amber-500/10 text-amber-600"
+                                }`}
+                              >
+                                {cs.is_published ? "Live" : "Draft"}
+                              </span>
+                            </div>
                             <div className="text-xs text-brand">{cs.client}</div>
                           </td>
                           <td className="px-6 py-4 text-xs text-muted-foreground">{cs.industry}</td>
@@ -762,7 +815,23 @@ export function AdminPage() {
                               ))}
                             </div>
                           </td>
-                          <td className="px-6 py-4 text-right">
+                          <td className="px-6 py-4 text-right whitespace-nowrap">
+                            <button
+                              onClick={() => toggleCaseStudyPublished(cs)}
+                              className={`mr-2 rounded-lg px-3 py-1.5 text-xs font-semibold transition ${
+                                cs.is_published
+                                  ? "border border-border text-muted-foreground hover:text-foreground"
+                                  : "bg-gradient-brand text-primary-foreground"
+                              }`}
+                            >
+                              {cs.is_published ? "Unpublish" : "Publish"}
+                            </button>
+                            <button
+                              onClick={() => openEditCaseStudy(cs)}
+                              className="mr-1 rounded-lg border border-border px-3 py-1.5 text-xs font-semibold hover:border-brand transition"
+                            >
+                              Edit
+                            </button>
                             <button
                               onClick={() => handleCaseStudyDelete(cs.id!)}
                               className="p-1.5 text-muted-foreground hover:text-rose-400 transition"
