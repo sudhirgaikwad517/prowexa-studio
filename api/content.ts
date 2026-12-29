@@ -1,4 +1,5 @@
 import type { VercelRequest, VercelResponse } from "@vercel/node";
+import { getPublishedPost, listPublishedPosts } from "./_lib/blog-public.js";
 import { query } from "./_lib/db.js";
 import { getBody, handleServerError, queryParam, requireDatabase, sendError, str } from "./_lib/http.js";
 
@@ -11,6 +12,7 @@ function slugify(text: string) {
 }
 
 // GET  /api/content?type=blogs|testimonials|case-studies  -> published items
+// GET  /api/content?type=blogs&slug=...                     -> one published article
 // POST /api/content?type=blogs|testimonials               -> public submission (hidden until approved)
 export interface PublishedCounts {
   blogs: number;
@@ -39,10 +41,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         return res.json({ success: true, data: await getPublishedCounts() });
       }
       if (type === "blogs") {
-        return res.json({
-          success: true,
-          data: await query("SELECT * FROM blogs WHERE is_published = true ORDER BY published_at DESC"),
-        });
+        const slug = queryParam(req, "slug");
+        if (!slug) return res.json({ success: true, data: await listPublishedPosts() });
+        const post = await getPublishedPost(slug.toLowerCase());
+        return post ? res.json({ success: true, data: post }) : sendError(res, 404, "Article not found");
       }
       if (type === "testimonials") {
         return res.json({

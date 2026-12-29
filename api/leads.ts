@@ -37,6 +37,8 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       service: str(body.service, 200) || "custom-software",
       budget: str(body.budget, 300) || null,
       message: str(body.message, 5000),
+      // Page the visitor read before writing, e.g. /blogs/<slug>; set by our own site.
+      source: /^\/[a-z0-9/-]{1,180}$/.test(str(body.source, 200)) ? str(body.source, 200) : null,
     };
 
     if (!lead.name || !lead.message || !EMAIL_RE.test(lead.email)) {
@@ -44,10 +46,10 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
     }
 
     const rows = await query<{ id: string; created_at: string }>(
-      `INSERT INTO leads (name, email, phone, company, service, budget, message)
-       VALUES ($1, $2, $3, $4, $5, $6, $7)
+      `INSERT INTO leads (name, email, phone, company, service, budget, message, source)
+       VALUES ($1, $2, $3, $4, $5, $6, $7, $8)
        RETURNING id, created_at`,
-      [lead.name, lead.email, lead.phone, lead.company, lead.service, lead.budget, lead.message],
+      [lead.name, lead.email, lead.phone, lead.company, lead.service, lead.budget, lead.message, lead.source],
     );
     const id = rows[0].id;
     const label = serviceLabel(lead.service);
@@ -74,6 +76,7 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
         ["Phone", lead.phone],
         ["Company / details", lead.company],
         ["Budget", lead.budget],
+        ["Came from", lead.source],
         ["Message", lead.message],
       ],
     });

@@ -2,6 +2,15 @@ import { useState, type FormEvent } from "react";
 import { submitLead } from "@/lib/api";
 import { X, Send, GraduationCap, CheckCircle2, Loader2 } from "lucide-react";
 
+const COURSE_OPTIONS = [
+  "Python FastAPI & DevOps with Internship",
+  "Java Full Stack Development",
+  "MERN Stack Engineering",
+  "Mobile App Development",
+  "AI & Data Engineering",
+  "Software Internship Program",
+];
+
 interface AcademyEnquireModalProps {
   isOpen: boolean;
   onClose: () => void;
@@ -147,6 +156,8 @@ export function AcademyEnquireModal({ isOpen, onClose, defaultCourse = "Java Ful
                   onChange={(e) => setFormState({ ...formState, course: e.target.value })}
                   className="w-full rounded-xl border border-border bg-surface px-4 py-2.5 text-sm outline-none focus:border-brand transition"
                 >
+                  {!COURSE_OPTIONS.includes(defaultCourse) && <option value={defaultCourse}>{defaultCourse}</option>}
+                  <option value="Python FastAPI & DevOps with Internship">Python FastAPI & DevOps (Docker, Nginx, Jenkins) with Internship</option>
                   <option value="Java Full Stack Development">Java Full Stack Development & Microservices</option>
                   <option value="MERN Stack Engineering">MERN Stack Engineering (React, Node, Mongo, TS)</option>
                   <option value="Mobile App Development">Mobile App Development (React Native & Flutter)</option>

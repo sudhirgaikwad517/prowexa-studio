@@ -96,3 +96,11 @@ export const trackCTAClick = (ctaName: string) => {
     label: ctaName,
   });
 };
+
+export const trackBlogCta = (slug: string, kind: "demo" | "register") => {
+  event({
+    action: kind === "demo" ? "blog_demo_click" : "blog_register_click",
+    category: "Blog",
+    label: slug,
+  });
+};

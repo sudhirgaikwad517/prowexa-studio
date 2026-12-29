@@ -10,7 +10,10 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as TestimonialsRouteImport } from './routes/testimonials'
+import { Route as PythonFastapiDevopsCourseRouteImport } from './routes/python-fastapi-devops-course'
 import { Route as PortfolioRouteImport } from './routes/portfolio'
+import { Route as DairyErpRouteImport } from './routes/dairy-erp'
+import { Route as CustomBillingSoftwareRouteImport } from './routes/custom-billing-software'
 import { Route as ContactRouteImport } from './routes/contact'
 import { Route as CaseStudiesRouteImport } from './routes/case-studies'
 import { Route as CareersRouteImport } from './routes/careers'
@@ -26,9 +29,25 @@ const TestimonialsRoute = TestimonialsRouteImport.update({
   path: '/testimonials',
   getParentRoute: () => rootRouteImport,
 } as any)
+const PythonFastapiDevopsCourseRoute =
+  PythonFastapiDevopsCourseRouteImport.update({
+    id: '/python-fastapi-devops-course',
+    path: '/python-fastapi-devops-course',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const PortfolioRoute = PortfolioRouteImport.update({
   id: '/portfolio',
   path: '/portfolio',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DairyErpRoute = DairyErpRouteImport.update({
+  id: '/dairy-erp',
+  path: '/dairy-erp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const CustomBillingSoftwareRoute = CustomBillingSoftwareRouteImport.update({
+  id: '/custom-billing-software',
+  path: '/custom-billing-software',
   getParentRoute: () => rootRouteImport,
 } as any)
 const ContactRoute = ContactRouteImport.update({
@@ -85,7 +104,10 @@ export interface FileRoutesByFullPath {
   '/careers': typeof CareersRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/custom-billing-software': typeof CustomBillingSoftwareRoute
+  '/dairy-erp': typeof DairyErpRoute
   '/portfolio': typeof PortfolioRoute
+  '/python-fastapi-devops-course': typeof PythonFastapiDevopsCourseRoute
   '/testimonials': typeof TestimonialsRoute
   '/blogs/$slug': typeof BlogsSlugRoute
   '/careers/$slug': typeof CareersSlugRoute
@@ -98,7 +120,10 @@ export interface FileRoutesByTo {
   '/careers': typeof CareersRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/custom-billing-software': typeof CustomBillingSoftwareRoute
+  '/dairy-erp': typeof DairyErpRoute
   '/portfolio': typeof PortfolioRoute
+  '/python-fastapi-devops-course': typeof PythonFastapiDevopsCourseRoute
   '/testimonials': typeof TestimonialsRoute
   '/blogs/$slug': typeof BlogsSlugRoute
   '/careers/$slug': typeof CareersSlugRoute
@@ -112,7 +137,10 @@ export interface FileRoutesById {
   '/careers': typeof CareersRoute
   '/case-studies': typeof CaseStudiesRoute
   '/contact': typeof ContactRoute
+  '/custom-billing-software': typeof CustomBillingSoftwareRoute
+  '/dairy-erp': typeof DairyErpRoute
   '/portfolio': typeof PortfolioRoute
+  '/python-fastapi-devops-course': typeof PythonFastapiDevopsCourseRoute
   '/testimonials': typeof TestimonialsRoute
   '/blogs_/$slug': typeof BlogsSlugRoute
   '/careers_/$slug': typeof CareersSlugRoute
@@ -127,7 +155,10 @@ export interface FileRouteTypes {
     | '/careers'
     | '/case-studies'
     | '/contact'
+    | '/custom-billing-software'
+    | '/dairy-erp'
     | '/portfolio'
+    | '/python-fastapi-devops-course'
     | '/testimonials'
     | '/blogs/$slug'
     | '/careers/$slug'
@@ -140,7 +171,10 @@ export interface FileRouteTypes {
     | '/careers'
     | '/case-studies'
     | '/contact'
+    | '/custom-billing-software'
+    | '/dairy-erp'
     | '/portfolio'
+    | '/python-fastapi-devops-course'
     | '/testimonials'
     | '/blogs/$slug'
     | '/careers/$slug'
@@ -153,7 +187,10 @@ export interface FileRouteTypes {
     | '/careers'
     | '/case-studies'
     | '/contact'
+    | '/custom-billing-software'
+    | '/dairy-erp'
     | '/portfolio'
+    | '/python-fastapi-devops-course'
     | '/testimonials'
     | '/blogs_/$slug'
     | '/careers_/$slug'
@@ -167,7 +204,10 @@ export interface RootRouteChildren {
   CareersRoute: typeof CareersRoute
   CaseStudiesRoute: typeof CaseStudiesRoute
   ContactRoute: typeof ContactRoute
+  CustomBillingSoftwareRoute: typeof CustomBillingSoftwareRoute
+  DairyErpRoute: typeof DairyErpRoute
   PortfolioRoute: typeof PortfolioRoute
+  PythonFastapiDevopsCourseRoute: typeof PythonFastapiDevopsCourseRoute
   TestimonialsRoute: typeof TestimonialsRoute
   BlogsSlugRoute: typeof BlogsSlugRoute
   CareersSlugRoute: typeof CareersSlugRoute
@@ -182,11 +222,32 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof TestimonialsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/python-fastapi-devops-course': {
+      id: '/python-fastapi-devops-course'
+      path: '/python-fastapi-devops-course'
+      fullPath: '/python-fastapi-devops-course'
+      preLoaderRoute: typeof PythonFastapiDevopsCourseRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/portfolio': {
       id: '/portfolio'
       path: '/portfolio'
       fullPath: '/portfolio'
       preLoaderRoute: typeof PortfolioRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dairy-erp': {
+      id: '/dairy-erp'
+      path: '/dairy-erp'
+      fullPath: '/dairy-erp'
+      preLoaderRoute: typeof DairyErpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/custom-billing-software': {
+      id: '/custom-billing-software'
+      path: '/custom-billing-software'
+      fullPath: '/custom-billing-software'
+      preLoaderRoute: typeof CustomBillingSoftwareRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/contact': {
@@ -263,7 +324,10 @@ const rootRouteChildren: RootRouteChildren = {
   CareersRoute: CareersRoute,
   CaseStudiesRoute: CaseStudiesRoute,
   ContactRoute: ContactRoute,
+  CustomBillingSoftwareRoute: CustomBillingSoftwareRoute,
+  DairyErpRoute: DairyErpRoute,
   PortfolioRoute: PortfolioRoute,
+  PythonFastapiDevopsCourseRoute: PythonFastapiDevopsCourseRoute,
   TestimonialsRoute: TestimonialsRoute,
   BlogsSlugRoute: BlogsSlugRoute,
   CareersSlugRoute: CareersSlugRoute,

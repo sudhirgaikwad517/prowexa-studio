@@ -60,8 +60,8 @@ export function LeadsPanel({ leads, onChange }: { leads: LeadRecord[]; onChange:
 
   function exportCsv() {
     downloadCsv(`prowexa-leads-${new Date().toISOString().slice(0, 10)}.csv`, [
-      ["Received", "Name", "Email", "Phone", "Company / details", "Service", "Budget", "Status", "Message", "Notes"],
-      ...filtered.map((l) => [formatDate(l.created_at), l.name, l.email, l.phone, l.company, serviceLabel(l.service), l.budget, STATUS_LABELS[l.status], l.message, l.notes]),
+      ["Received", "Name", "Email", "Phone", "Company / details", "Service", "Budget", "Status", "Message", "Notes", "Came from"],
+      ...filtered.map((l) => [formatDate(l.created_at), l.name, l.email, l.phone, l.company, serviceLabel(l.service), l.budget, STATUS_LABELS[l.status], l.message, l.notes, l.source]),
     ]);
   }
 
@@ -129,6 +129,7 @@ export function LeadsPanel({ leads, onChange }: { leads: LeadRecord[]; onChange:
                 <td className="px-5 py-3.5">
                   <div className="font-medium">{serviceLabel(l.service)}</div>
                   {l.budget && <div className="text-xs text-muted-foreground">{l.budget}</div>}
+                  {l.source && <div className="max-w-52 truncate text-xs text-muted-foreground" title={l.source}>From {l.source}</div>}
                 </td>
                 <td className="max-w-sm px-5 py-3.5">
                   <p className="line-clamp-2 text-xs text-muted-foreground">{l.message}</p>
@@ -256,6 +257,12 @@ function LeadDrawer({ lead, onClose, onChange }: { lead: LeadRecord | null; onCl
                 <dt className="flex items-center gap-1 text-xs text-muted-foreground"><Wallet className="h-3 w-3" /> Budget</dt>
                 <dd className="text-sm font-medium">{lead.budget || "—"}</dd>
               </div>
+              {lead.source && (
+                <div>
+                  <dt className="text-xs text-muted-foreground">Came from</dt>
+                  <dd className="break-all text-sm font-medium">{lead.source}</dd>
+                </div>
+              )}
               <div>
                 <dt className="text-xs text-muted-foreground">Received</dt>
                 <dd className="text-sm font-medium">{formatDate(lead.created_at, true)}</dd>

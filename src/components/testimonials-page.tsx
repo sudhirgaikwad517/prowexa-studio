@@ -41,7 +41,7 @@ export function TestimonialsPage() {
       <SEOHead
         title="Client & Student Testimonials | Prowexa Technologies Pune"
         description="Read real client reviews and student testimonials about software development projects and tech courses at Prowexa Technologies Pune."
-        canonicalUrl="https://www.prowexa.com/testimonials"
+        canonicalPath="/testimonials"
       />
       <SiteHeader />
 

@@ -24,7 +24,12 @@ const services = [
   "IT Consulting",
 ];
 
-const products = ["Wabtic WhatsApp CRM", "Billing CRM", "Dairy ERP", "Hospital CRM"];
+const products = [
+  { label: "Dairy ERP", to: "/dairy-erp" as const },
+  { label: "Custom Billing Software", to: "/custom-billing-software" as const },
+  { label: "Wabtic WhatsApp CRM", to: "/portfolio" as const },
+  { label: "Hospital CRM", to: "/portfolio" as const },
+];
 
 const industries = ["Banking & Finance", "Healthcare", "Education", "Retail & E-commerce", "Logistics", "Startups"];
 
@@ -34,6 +39,7 @@ const companyLinks = [
   { label: "Testimonials", to: "/testimonials" as const },
   { label: "Blogs", to: "/blogs" as const },
   { label: "Academy", to: "/academy" as const },
+  { label: "Python & DevOps Course", to: "/python-fastapi-devops-course" as const },
   { label: "Careers", to: "/careers" as const },
   { label: "Contact Us", to: "/contact" as const },
 ];
@@ -203,9 +209,9 @@ export function Footer() {
         <div className="col-span-2 grid grid-cols-2 gap-x-6 lg:col-span-3 lg:block lg:space-y-10">
           <Column title="Products">
             {products.map((p) => (
-              <li key={p}>
-                <Link to="/portfolio" className={linkClass}>
-                  {p}
+              <li key={p.label}>
+                <Link to={p.to} className={linkClass}>
+                  {p.label}
                 </Link>
               </li>
             ))}

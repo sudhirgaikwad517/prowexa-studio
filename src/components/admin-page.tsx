@@ -11,6 +11,7 @@ import { LeadsPanel } from "./admin/leads-panel";
 import { ApplicationsPanel } from "./admin/applications-panel";
 import { JobsPanel } from "./admin/jobs-panel";
 import { EmailSettingsPanel } from "./admin/email-settings-panel";
+import { BlogAgentPanel } from "./admin/blog-agent-panel";
 import {
   fetchAllCaseStudiesAdmin,
   saveCaseStudy,
@@ -67,7 +68,10 @@ export function AdminPage() {
   const [otpInput, setOtpInput] = useState("");
   const [otpSent, setOtpSent] = useState(false);
   const [sendingOtp, setSendingOtp] = useState(false);
-  const [activeTab, setActiveTab] = useState<"leads" | "applications" | "openings" | "casestudies" | "testimonials" | "blogs" | "email_settings">("applications");
+  const [activeTab, setActiveTab] = useState<"leads" | "applications" | "openings" | "casestudies" | "testimonials" | "blogs" | "blog_agent" | "email_settings">(() =>
+    // Links in blog agent emails open this tab directly.
+    typeof window !== "undefined" && new URLSearchParams(window.location.search).get("tab") === "blog_agent" ? "blog_agent" : "applications",
+  );
 
   // Data states
   const [leads, setLeads] = useState<LeadRecord[]>([]);
@@ -356,7 +360,7 @@ export function AdminPage() {
       <SEOHead
         title="Admin Management Portal | Prowexa Technologies"
         description="Prowexa Technologies Admin Portal for managing leads, job applications, case studies, testimonials, and blog approvals."
-        canonicalUrl="https://www.prowexa.com/admin"
+        canonicalPath="/admin"
       />
       <SiteHeader />
 
@@ -557,6 +561,7 @@ export function AdminPage() {
                 { id: "casestudies", label: `Case Studies (${caseStudies.length})`, icon: Layers },
                 { id: "testimonials", label: `Testimonials (${testimonials.length})`, icon: Star },
                 { id: "blogs", label: `Blogs (${blogs.length})`, icon: FileText },
+                { id: "blog_agent", label: "Blog Agent", icon: Sparkles },
                 { id: "email_settings", label: `Email Settings`, icon: Settings },
               ].map((tab) => (
                 <button
@@ -965,6 +970,8 @@ export function AdminPage() {
                 </div>
               </div>
             )}
+
+            {activeTab === "blog_agent" && <BlogAgentPanel onPublished={loadAdminData} />}
 
             {activeTab === "email_settings" && <EmailSettingsPanel />}
           </div>

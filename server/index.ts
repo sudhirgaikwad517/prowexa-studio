@@ -7,6 +7,7 @@ import type { VercelRequest, VercelResponse } from "@vercel/node";
 import admin from "../api/admin.js";
 import applications from "../api/applications.js";
 import auth from "../api/auth.js";
+import blogAgent from "../api/blog-agent.js";
 import content, { getPublishedCounts, type PublishedCounts } from "../api/content.js";
 import health from "../api/health.js";
 import hiring from "../api/hiring.js";
@@ -15,6 +16,11 @@ import leads from "../api/leads.js";
 import outreach from "../api/outreach.js";
 import sendEmail from "../api/send-email.js";
 import settings from "../api/settings.js";
+import track from "../api/track.js";
+import { recoverStaleRuns, scheduleTick, startDraftRun } from "../api/_lib/blog-agent.js";
+import { getPublishedPost, listPublishedPosts } from "../api/_lib/blog-public.js";
+import { indexNowEnabled, indexNowKey } from "../api/_lib/indexnow.js";
+import { renderList, renderPost } from "./blog-pages.js";
 import { getPool, hasDatabase } from "../api/_lib/db.js";
 
 type Handler = (req: VercelRequest, res: VercelResponse) => unknown;
@@ -23,6 +29,7 @@ const ROUTES: Record<string, Handler> = {
   admin,
   applications,
   auth,
+  "blog-agent": blogAgent,
   content,
   health,
   hiring,
@@ -31,6 +38,7 @@ const ROUTES: Record<string, Handler> = {
   outreach,
   "send-email": sendEmail,
   settings,
+  track,
 };
 
 const ROOT = path.dirname(fileURLToPath(import.meta.url));
@@ -188,8 +196,8 @@ function injectJobMeta(html: string, job: any) {
   setMeta("property", "og:description", job.summary);
   setMeta("name", "twitter:title", `We're hiring: ${job.title} (${job.location})`);
   setMeta("name", "twitter:description", job.summary);
-  const ld = JSON.stringify(jobPostingSchema(job, url)).replace(/</g, "\u003c");
-  return html.replace("</head>", `<script type="application/ld+json">${ld}</script>\n</head>`);
+  const ld = JSON.stringify(jobPostingSchema(job, url)).replace(/</g, "\\u003c");
+  return html.replace("</head>", () => `<script type="application/ld+json">${ld}</script>\n</head>`);
 }
 
 async function serveJobPage(req: http.IncomingMessage, res: http.ServerResponse, slug: string) {
@@ -231,7 +239,7 @@ async function serveSitemap(req: http.IncomingMessage, res: http.ServerResponse)
     if (counts.blogs > 0) {
       try {
         const { rows } = await getPool().query(
-          "SELECT slug, COALESCE(published_at, created_at) AS changed FROM blogs WHERE is_published = true",
+          "SELECT slug, COALESCE(updated_at, published_at, created_at) AS changed FROM blogs WHERE is_published = true",
         );
         const posts = rows
           .map((b: any) => `  <url>
@@ -313,21 +321,49 @@ async function serveSectionPage(req: http.IncomingMessage, res: http.ServerRespo
     html = html.replace("</head>", `${NOINDEX_META}\n</head>`);
     res.setHeader("X-Robots-Tag", "noindex, follow");
   }
-  sendHtml(req, res, html);
-}
-
-/** Blog posts: real 404 for slugs that are not published. */
-async function serveBlogPost(req: http.IncomingMessage, res: http.ServerResponse, slug: string) {
-  const html = fs.readFileSync(path.join(DIST, "_shell.html"), "utf-8");
-  if (hasDatabase()) {
+  if (pathname === "/blogs" && counts?.blogs) {
     try {
-      const { rows } = await getPool().query("SELECT 1 FROM blogs WHERE slug = $1 AND is_published = true", [slug]);
-      if (!rows[0]) res.statusCode = 404;
+      html = renderList(html, await listPublishedPosts());
     } catch (err) {
-      console.error("[server] blog lookup failed", err);
+      console.error("[server] blog list failed", err);
     }
   }
   sendHtml(req, res, html);
+}
+
+/** Blog posts: complete HTML from the database, and a real 404 for slugs that are not published. */
+async function serveBlogPost(req: http.IncomingMessage, res: http.ServerResponse, slug: string) {
+  let html = fs.readFileSync(path.join(DIST, "_shell.html"), "utf-8");
+  if (hasDatabase()) {
+    try {
+      const post = await getPublishedPost(slug);
+      if (post) html = renderPost(fs.readFileSync(path.join(DIST, "_blog.html"), "utf-8"), post);
+      else res.statusCode = 404;
+    } catch (err) {
+      console.error("[server] blog lookup failed", err);
+      res.statusCode = 503;
+    }
+  }
+  sendHtml(req, res, html);
+}
+
+/** llms.txt: a plain summary of the company for AI assistants, plus the published articles. */
+async function serveLlmsTxt(req: http.IncomingMessage, res: http.ServerResponse) {
+  let text = fs.readFileSync(path.join(DIST, "llms.txt"), "utf-8");
+  if (hasDatabase()) {
+    try {
+      const posts = await listPublishedPosts();
+      const clean = (s: string) => s.replace(/[\[\]\s]+/g, " ").trim();
+      if (posts.length) {
+        text += `\n## Articles\n\n${posts.map((p) => `- [${clean(p.title)}](${SITE}/blogs/${p.slug}): ${clean(p.description)}`).join("\n")}\n`;
+      }
+    } catch (err) {
+      console.error("[server] llms.txt article list failed", err);
+    }
+  }
+  res.setHeader("Content-Type", "text/plain; charset=utf-8");
+  res.setHeader("Cache-Control", "public, max-age=300");
+  res.end(req.method === "HEAD" ? undefined : text);
 }
 
 /** Careers page: open roles are loaded in the browser, so list them in the HTML too for crawlers. */
@@ -420,6 +456,12 @@ const server = http.createServer(async (req, res) => {
       return res.end();
     }
     if (url.pathname === "/sitemap.xml") return await serveSitemap(req, res);
+    if (url.pathname === "/llms.txt") return await serveLlmsTxt(req, res);
+    const keyFile = url.pathname.match(/^\/([0-9a-f]{32})\.txt$/);
+    if (keyFile && indexNowEnabled() && hasDatabase() && keyFile[1] === (await indexNowKey())) {
+      res.setHeader("Content-Type", "text/plain; charset=utf-8");
+      return res.end(keyFile[1]);
+    }
     const jobMatch = url.pathname.match(JOB_ROUTE);
     if (jobMatch) return await serveJobPage(req, res, jobMatch[1]);
     const page = url.pathname.replace(/\/+$/, "") || "/";
@@ -459,7 +501,29 @@ async function migrate() {
 }
 
 await migrate();
+
+// `node server.mjs --blog-dry-run`: write one draft, print it, publish nothing, send no email.
+if (process.argv.includes("--blog-dry-run")) {
+  try {
+    const result = await (await startDraftRun("dry-run")).done;
+    console.log(`\nDry run ${result.status}: ${result.message}\nCost: $${result.costUsd.toFixed(3)}`);
+    if (result.draftId) console.log(`Review it at /admin?tab=blog_agent&draft=${result.draftId} (nothing was published).`);
+    process.exit(result.status === "failed" ? 1 : 0);
+  } catch (err: any) {
+    console.error(`Dry run failed: ${err?.message}`);
+    process.exit(1);
+  }
+}
+
 server.listen(PORT, () => console.log(`[server] Prowexa listening on :${PORT}`));
+
+// Blog agent schedule: the last run is kept in the database, so restarts neither skip nor repeat one.
+if (hasDatabase()) {
+  await recoverStaleRuns(true);
+  const tick = () => scheduleTick().catch((err) => console.error("[blog-agent] schedule failed:", err?.message));
+  setTimeout(tick, 60_000).unref();
+  setInterval(tick, 10 * 60_000).unref();
+}
 
 for (const signal of ["SIGTERM", "SIGINT"]) {
   process.on(signal, () => {

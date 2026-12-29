@@ -32,6 +32,15 @@ export function AcademyPage() {
 
   const programs = [
     {
+      title: "Python FastAPI & DevOps with Internship",
+      duration: "Ask for next batch",
+      type: "With internship",
+      page: "/python-fastapi-devops-course" as const,
+      description: "Build backend APIs with Python and FastAPI, then run them on a server the way companies do, with Docker, Nginx, CI/CD and Jenkins.",
+      syllabus: ["Python", "FastAPI", "PostgreSQL", "Docker & Nginx", "CI/CD with Jenkins"],
+      outcome: "Python Backend Developer, DevOps Engineer"
+    },
+    {
       title: "Java Full Stack Development",
       duration: "6 Months",
       type: "Online / Classroom",
@@ -98,7 +107,7 @@ export function AcademyPage() {
       <SEOHead
         title="Prowexa Academy | Software Courses & Internships in Pune"
         description="Bridge academia and industry with Prowexa Academy. Practical training in Java Full Stack, MERN Stack, React Native, AI & Data Science in Pune."
-        canonicalUrl="https://www.prowexa.com/academy"
+        canonicalPath="/academy"
       />
       <SiteHeader />
 
@@ -202,6 +211,11 @@ export function AcademyPage() {
                     >
                       Enquire Now <ArrowRight className="h-4 w-4" />
                     </button>
+                    {"page" in program && program.page && (
+                      <Link to={program.page} className="mt-3 block text-center text-sm font-semibold text-brand hover:underline">
+                        See course details
+                      </Link>
+                    )}
                   </div>
                 </div>
               ))}
@@ -253,6 +267,7 @@ export function AcademyPage() {
       <AcademyEnquireModal
         isOpen={isEnquireOpen}
         onClose={() => setIsEnquireOpen(false)}
+        key={selectedCourse}
         defaultCourse={selectedCourse}
       />
 

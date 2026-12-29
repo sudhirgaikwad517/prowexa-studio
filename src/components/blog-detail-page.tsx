@@ -3,7 +3,11 @@ import { Link, useParams } from "@tanstack/react-router";
 import { SiteHeader } from "./site-header";
 import { Footer } from "./footer";
 import { SEOHead } from "./seo-head";
-import { fetchPublishedBlogs, type BlogData } from "@/lib/blogs";
+import { ArticleBody, LegacyBody } from "./blog/article-body";
+import { embeddedBlog, fetchBlog, trackBlog, type BlogData } from "@/lib/blogs";
+import { blogSchema, formatBlogDate } from "@/lib/blog-schema";
+import { trackBlogCta } from "@/lib/gtag";
+import { setLeadSource } from "@/lib/lead-source";
 import { toast } from "sonner";
 import {
   Calendar,
@@ -24,9 +28,9 @@ import {
 
 export function BlogDetailPage() {
   const { slug } = useParams({ strict: false }) as { slug?: string };
-  const [blog, setBlog] = useState<BlogData | null>(null);
+  const [blog, setBlog] = useState<BlogData | null>(() => embeddedBlog(slug));
   const [copied, setCopied] = useState(false);
-  const [loading, setLoading] = useState(true);
+  const [loading, setLoading] = useState(() => !embeddedBlog(slug));
 
   const currentUrl = typeof window !== "undefined" ? window.location.href : `https://www.prowexa.com/blogs/${slug}`;
 
@@ -35,11 +39,24 @@ export function BlogDetailPage() {
   }, [slug]);
 
   async function loadBlogDetail() {
-    setLoading(true);
-    const allBlogs = await fetchPublishedBlogs();
-    const found = allBlogs.find((b) => b.slug === slug) || null;
+    if (!slug) return;
+    let found = embeddedBlog(slug);
+    if (!found) {
+      setLoading(true);
+      found = await fetchBlog(slug);
+    }
     setBlog(found);
     setLoading(false);
+    if (found) {
+      setLeadSource(`/blogs/${found.slug}`);
+      trackBlog(found.slug, "view");
+    }
+  }
+
+  function handleCtaClick() {
+    if (!blog?.cta) return;
+    trackBlog(blog.slug, "cta");
+    trackBlogCta(blog.slug, blog.cta.kind);
   }
 
   function handleCopyLink() {
@@ -86,9 +103,9 @@ export function BlogDetailPage() {
     return (
       <div className="min-h-screen bg-background text-foreground flex flex-col justify-between">
         <SiteHeader />
-        <div className="py-32 text-center text-muted-foreground animate-pulse">
+        <main data-blog-slot="" className="py-32 text-center text-muted-foreground animate-pulse">
           Loading article content...
-        </div>
+        </main>
         <Footer />
       </div>
     );
@@ -113,9 +130,12 @@ export function BlogDetailPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEOHead
-        title={`${blog.title} | Prowexa Engineering Blog`}
+        title={`${blog.title} | Prowexa Technologies`}
         description={blog.description}
-        canonicalUrl={currentUrl}
+        canonicalPath={`/blogs/${blog.slug}`}
+        type="article"
+        ogImage={blog.cover_image || undefined}
+        structuredData={blogSchema(blog)}
       />
       <SiteHeader />
 
@@ -139,11 +159,7 @@ export function BlogDetailPage() {
               <span>•</span>
               <span className="flex items-center gap-1">
                 <Calendar className="h-3.5 w-3.5" />
-                {new Date(blog.published_at || blog.created_at || Date.now()).toLocaleDateString("en-US", {
-                  month: "long",
-                  day: "numeric",
-                  year: "numeric",
-                })}
+                {formatBlogDate(blog.published_at || blog.created_at)}
               </span>
             </div>
 
@@ -232,18 +248,18 @@ export function BlogDetailPage() {
           )}
 
           {/* Article Full Body */}
-          <div className="mt-12 space-y-6 text-base leading-relaxed text-foreground/90 font-normal">
-            {blog.content.split("\n\n").map((paragraph, index) => (
-              <p key={index} className="text-base md:text-lg leading-relaxed text-muted-foreground">
-                {paragraph}
-              </p>
-            ))}
+          <div className="mt-12">
+            {blog.article ? (
+              <ArticleBody article={blog.article} cta={blog.cta || null} onCtaClick={handleCtaClick} />
+            ) : (
+              <LegacyBody content={blog.content || ""} />
+            )}
           </div>
 
           {/* Bottom Share & CTA */}
           <div className="mt-12 rounded-3xl border border-border bg-gradient-hero p-8 text-center shadow-glow">
             <h3 className="text-xl font-bold">Found this article insightful?</h3>
-            <p className="mt-2 text-xs text-muted-foreground">Share it with your engineering team and network</p>
+            <p className="mt-2 text-xs text-muted-foreground">Share it with someone who may need it</p>
             <div className="mt-6 flex justify-center gap-3 flex-wrap">
               <button
                 onClick={handleCopyLink}

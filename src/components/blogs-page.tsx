@@ -4,7 +4,7 @@ import { SiteHeader } from "./site-header";
 import { Footer } from "./footer";
 import { SEOHead } from "./seo-head";
 import { SubmitBlogModal } from "./submit-blog-modal";
-import { fetchPublishedBlogs, type BlogData } from "@/lib/blogs";
+import { embeddedBlogs, fetchPublishedBlogs, type BlogData } from "@/lib/blogs";
 import { toast } from "sonner";
 import {
   FileText,
@@ -17,7 +17,7 @@ import {
 } from "lucide-react";
 
 export function BlogsPage() {
-  const [blogs, setBlogs] = useState<BlogData[]>([]);
+  const [blogs, setBlogs] = useState<BlogData[]>(() => embeddedBlogs() || []);
   const [isBlogModalOpen, setIsBlogModalOpen] = useState(false);
   const [loading, setLoading] = useState(true);
 
@@ -26,7 +26,6 @@ export function BlogsPage() {
   }, []);
 
   async function loadBlogs() {
-    setLoading(true);
     const data = await fetchPublishedBlogs();
     setBlogs(data);
     setLoading(false);
@@ -59,9 +58,9 @@ export function BlogsPage() {
   return (
     <div className="min-h-screen bg-background text-foreground flex flex-col">
       <SEOHead
-        title="Engineering Blogs & Technical Articles | Prowexa Technologies"
-        description="Read technical insights, system architecture guides, React 19 microservices, and AI engineering articles written by Prowexa engineers."
-        canonicalUrl="https://www.prowexa.com/blogs"
+        title="Blog: Dairy Software, Billing & Tech Careers | Prowexa"
+        description="Practical guides from Prowexa Technologies, Pune: running a dairy or milk delivery business with software, billing systems, and Python and DevOps careers."
+        canonicalPath="/blogs"
       />
       <SiteHeader />
 
@@ -75,10 +74,10 @@ export function BlogsPage() {
               Technical Blog & Community Articles
             </div>
             <h1 className="mt-8 text-4xl font-bold tracking-tight md:text-5xl animate-fade-up">
-              Engineering <span className="text-gradient-purple">Blogs & Insights</span>
+              Prowexa <span className="text-gradient-purple">Blogs & Insights</span>
             </h1>
             <p className="mx-auto mt-6 max-w-2xl text-lg text-muted-foreground leading-relaxed animate-fade-up">
-              In-depth software engineering guides, frontend architecture best practices, and Generative AI implementation insights. Click any article to read in detail.
+              Practical guides on running a dairy or milk delivery business with software, choosing billing systems, and building a career in Python and DevOps.
             </p>
 
             <div className="mt-8 flex justify-center gap-4">
@@ -104,7 +103,7 @@ export function BlogsPage() {
                 </p>
               </div>
             )}
-            <div className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
+            <div data-blog-list="" className="grid gap-8 md:grid-cols-2 lg:grid-cols-3">
               {blogs.map((b) => (
                 <div
                   key={b.id || b.slug}

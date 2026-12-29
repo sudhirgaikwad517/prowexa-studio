@@ -1,3 +1,4 @@
+import type { Article, BlogCta } from "./blog-article";
 import { apiFetch, jsonBody } from "./http";
 
 export interface BlogData {
@@ -11,6 +12,40 @@ export interface BlogData {
   is_published?: boolean;
   published_at?: string;
   created_at?: string;
+  updated_at?: string | null;
+  article?: Article | null;
+  cta?: BlogCta | null;
+}
+
+/** Data the server embedded in the page it just sent, so the first render needs no request. */
+function embedded<T>(id: string): T | null {
+  if (typeof document === "undefined") return null;
+  try {
+    return JSON.parse(document.getElementById(id)?.textContent || "null");
+  } catch {
+    return null;
+  }
+}
+
+export const embeddedBlogs = () => embedded<BlogData[]>("blog-list-data");
+export function embeddedBlog(slug?: string) {
+  const post = embedded<BlogData>("blog-post-data");
+  return post && post.slug === slug ? post : null;
+}
+
+export async function fetchBlog(slug: string): Promise<BlogData | null> {
+  const result = await apiFetch<BlogData>(`/api/content?type=blogs&slug=${encodeURIComponent(slug)}`);
+  return result.success && result.data ? result.data : null;
+}
+
+/** Anonymous daily counters shown in the admin panel. */
+export function trackBlog(slug: string, kind: "view" | "cta") {
+  fetch("/api/track", {
+    method: "POST",
+    keepalive: true,
+    headers: { "Content-Type": "application/json" },
+    body: jsonBody({ slug, kind }),
+  }).catch(() => {});
 }
 
 

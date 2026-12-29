@@ -21,6 +21,7 @@ type Project = {
   solution: string;
   outcome: string;
   link?: { label: string; href: string };
+  page?: { label: string; to: "/dairy-erp" | "/custom-billing-software" };
 };
 
 const projects: { category: string; icon: typeof Globe; items: Project[] }[] = [
@@ -44,6 +45,7 @@ const projects: { category: string; icon: typeof Globe; items: Project[] }[] = [
         problem: "Invoices, customer records and payment follow-ups were spread across spreadsheets and paper registers.",
         solution: "Built a CRM that combines customer records, invoicing and payment tracking in a single application.",
         outcome: "Billing, customer history and pending payments are available in one place.",
+        page: { label: "About custom billing software", to: "/custom-billing-software" },
       },
     ],
   },
@@ -58,6 +60,7 @@ const projects: { category: string; icon: typeof Globe; items: Project[] }[] = [
         problem: "Dairy operations relied on manual registers, making records, payments and reporting slow and error-prone.",
         solution: "Built an ERP that digitises the dairy's daily operations, records and billing in one system.",
         outcome: "Daily operations and accounts run from a single, consistent system of record.",
+        page: { label: "About Dairy ERP", to: "/dairy-erp" },
       },
       {
         title: "Hospital CRM",
@@ -136,6 +139,12 @@ export function PortfolioPage() {
                         </div>
                       ))}
                     </div>
+
+                    {p.page && (
+                      <Link to={p.page.to} className="mt-6 inline-flex items-center gap-2 text-sm font-semibold text-brand hover:underline">
+                        {p.page.label} <ArrowRight className="h-4 w-4" />
+                      </Link>
+                    )}
 
                     {p.link && (
                       <a

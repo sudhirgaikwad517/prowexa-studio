@@ -32,7 +32,7 @@ export function CaseStudiesPage() {
       <SEOHead
         title="Case Studies & Enterprise Architecture Success Stories | Prowexa Pune"
         description="Explore in-depth technical case studies on microservices architecture, real-time trading engines, and Generative AI legal platforms built by Prowexa."
-        canonicalUrl="https://www.prowexa.com/case-studies"
+        canonicalPath="/case-studies"
       />
       <SiteHeader />
 

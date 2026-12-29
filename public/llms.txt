@@ -1,0 +1,22 @@
+# Prowexa Technologies
+
+> Prowexa Technologies Pvt. Ltd. is a software company in Balewadi, Pune, India. It builds a Dairy ERP for dairies and milk delivery businesses, custom billing software, and custom web, mobile and AI software. Prowexa Academy, its training arm, teaches Python with FastAPI and DevOps with an internship.
+
+- Legal name: PROWEXA TECHNOLOGIES PRIVATE LIMITED (D-U-N-S 771963934)
+- Address: Survey No. 44, H. No. 8/1 (P), Plot A, Opp. Bhartiya Vidyapeeth School, Balewadi, Pune, Maharashtra 411045, India
+- Phone and WhatsApp: +91 70303 47209
+- Email: info@prowexa.com
+
+## Products and training
+
+- [Dairy ERP](https://www.prowexa.com/dairy-erp): customer application, central admin panel, delivery boy panel, billing and a marketing website in one system
+- [Custom billing software](https://www.prowexa.com/custom-billing-software): customer records, invoicing and payment tracking built around the way a business works
+- [Python FastAPI and DevOps course with internship](https://www.prowexa.com/python-fastapi-devops-course): Python, FastAPI, PostgreSQL, Docker, Nginx, CI/CD and Jenkins
+- [Portfolio](https://www.prowexa.com/portfolio): products built by Prowexa
+- [Prowexa Academy](https://www.prowexa.com/academy): all courses
+
+## Company
+
+- [Home](https://www.prowexa.com/)
+- [Careers](https://www.prowexa.com/careers)
+- [Contact](https://www.prowexa.com/contact)

@@ -208,3 +208,61 @@ UPDATE jobs
    SET slug = trim(both '-' from regexp_replace(lower(title), '[^a-z0-9]+', '-', 'g')) || '-' || left(id::text, 4)
  WHERE slug IS NULL;
 CREATE UNIQUE INDEX IF NOT EXISTS jobs_slug_key ON jobs (slug);
+
+-- 13. SEO blog agent. Drafts live in their own table: nothing here is public until an admin approves
+--     the draft, which copies it into blogs.
+ALTER TABLE blogs ADD COLUMN IF NOT EXISTS article JSONB;
+ALTER TABLE blogs ADD COLUMN IF NOT EXISTS category TEXT;
+ALTER TABLE blogs ADD COLUMN IF NOT EXISTS updated_at TIMESTAMPTZ;
+
+CREATE TABLE IF NOT EXISTS blog_drafts (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  status TEXT NOT NULL DEFAULT 'pending' CHECK (status IN ('pending', 'rewriting', 'approved', 'rejected')),
+  category TEXT NOT NULL,
+  search_query TEXT NOT NULL,
+  title TEXT NOT NULL,
+  article JSONB NOT NULL,
+  questions TEXT[] NOT NULL DEFAULT '{}',
+  warnings TEXT[] NOT NULL DEFAULT '{}',
+  research TEXT NOT NULL DEFAULT '',
+  allowed_sources JSONB NOT NULL DEFAULT '[]',
+  notes JSONB NOT NULL DEFAULT '[]',
+  version INT NOT NULL DEFAULT 1,
+  blog_id UUID REFERENCES blogs(id) ON DELETE SET NULL,
+  decided_by TEXT,
+  decided_at TIMESTAMPTZ,
+  created_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+);
+CREATE INDEX IF NOT EXISTS blog_drafts_created_idx ON blog_drafts (created_at DESC);
+
+CREATE TABLE IF NOT EXISTS blog_runs (
+  id UUID DEFAULT gen_random_uuid() PRIMARY KEY,
+  trigger TEXT NOT NULL CHECK (trigger IN ('schedule', 'manual', 'rewrite', 'dry-run')),
+  status TEXT NOT NULL DEFAULT 'running' CHECK (status IN ('running', 'succeeded', 'skipped', 'failed')),
+  category TEXT,
+  model TEXT,
+  draft_id UUID REFERENCES blog_drafts(id) ON DELETE SET NULL,
+  input_tokens INT NOT NULL DEFAULT 0,
+  output_tokens INT NOT NULL DEFAULT 0,
+  searches INT NOT NULL DEFAULT 0,
+  cost_usd NUMERIC(10, 4) NOT NULL DEFAULT 0,
+  message TEXT,
+  started_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+  finished_at TIMESTAMPTZ
+);
+CREATE INDEX IF NOT EXISTS blog_runs_started_idx ON blog_runs (started_at DESC);
+-- At most one run at a time, whatever starts it.
+CREATE UNIQUE INDEX IF NOT EXISTS blog_runs_one_running ON blog_runs (status) WHERE status = 'running';
+
+-- Daily totals only; nothing about the visitor is stored.
+CREATE TABLE IF NOT EXISTS blog_stats (
+  slug TEXT NOT NULL,
+  day DATE NOT NULL,
+  kind TEXT NOT NULL CHECK (kind IN ('view', 'cta')),
+  total INT NOT NULL DEFAULT 0,
+  PRIMARY KEY (slug, day, kind)
+);
+
+-- The article (or page) a lead was reading before sending an enquiry.
+ALTER TABLE leads ADD COLUMN IF NOT EXISTS source TEXT;

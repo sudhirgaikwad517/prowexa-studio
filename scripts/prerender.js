@@ -24,6 +24,24 @@ const routes = [
     canonical: "https://www.prowexa.com/portfolio"
   },
   {
+    path: "/dairy-erp",
+    title: "Dairy ERP Software for Milk Delivery Business | Prowexa",
+    description: "One system for your dairy: customer app, central admin panel, delivery boy panel, billing and marketing website. Built by Prowexa Technologies, Pune.",
+    canonical: "https://www.prowexa.com/dairy-erp"
+  },
+  {
+    path: "/custom-billing-software",
+    title: "Custom Billing Software Development in Pune | Prowexa",
+    description: "Billing software built around how your business works: customer records, invoicing and payment tracking in one place. Book a free demo with Prowexa, Pune.",
+    canonical: "https://www.prowexa.com/custom-billing-software"
+  },
+  {
+    path: "/python-fastapi-devops-course",
+    title: "Python FastAPI & DevOps Course + Internship Pune | Prowexa",
+    description: "Learn Python, FastAPI, PostgreSQL, Docker, Nginx, CI/CD and Jenkins with practical projects and an internship at Prowexa Technologies, Balewadi, Pune.",
+    canonical: "https://www.prowexa.com/python-fastapi-devops-course"
+  },
+  {
     path: "/case-studies",
     title: "Client Case Studies & Success Stories | Prowexa Technologies",
     description: "See how Prowexa Technologies approaches real business problems with custom software, web and mobile apps, AI and cloud engineering.",
@@ -31,8 +49,8 @@ const routes = [
   },
   {
     path: "/blogs",
-    title: "Engineering Blogs & Technical Articles | Prowexa Technologies",
-    description: "Read technical insights, system architecture guides, React 19 microservices, and AI engineering articles written by Prowexa engineers.",
+    title: "Blog: Dairy Software, Billing & Tech Careers | Prowexa",
+    description: "Practical guides from Prowexa Technologies, Pune: running a dairy or milk delivery business with software, billing systems, and Python and DevOps careers.",
     canonical: "https://www.prowexa.com/blogs"
   },
   {
@@ -100,5 +118,16 @@ for (const route of routes) {
   fs.writeFileSync(path.join(outDir, "index.html"), html, "utf-8");
   console.log(`Prerendered ${route.path} (${body.length} chars of HTML)`);
 }
+
+// Header and footer around an empty slot; the server fills it with a blog post (server/blog-pages.tsx).
+const slot = /<main data-blog-slot="[^"]*"[^>]*>[\s\S]*?<\/main>/;
+const blogShell = await render("/blogs/template");
+if (!slot.test(blogShell)) throw new Error("Blog slot not found in the prerendered blog page");
+fs.writeFileSync(
+  path.join(distDir, "_blog.html"),
+  templateHtml.replace('<div id="root"></div>', () => `<div id="root">${blogShell.replace(slot, "<!--BLOG_SLOT-->")}</div>`),
+  "utf-8",
+);
+if (!/data-blog-list="/.test(fs.readFileSync(path.join(distDir, "blogs/index.html"), "utf-8"))) throw new Error("Blog list slot not found");
 
 console.log("Prerendering complete.");
