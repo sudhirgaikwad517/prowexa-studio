@@ -255,6 +255,10 @@ CREATE INDEX IF NOT EXISTS blog_runs_started_idx ON blog_runs (started_at DESC);
 -- At most one run at a time, whatever starts it.
 CREATE UNIQUE INDEX IF NOT EXISTS blog_runs_one_running ON blog_runs (status) WHERE status = 'running';
 
+ALTER TABLE blog_runs DROP CONSTRAINT IF EXISTS blog_runs_status_check;
+ALTER TABLE blog_runs ADD CONSTRAINT blog_runs_status_check CHECK (status IN
+  ('running', 'succeeded', 'skipped', 'failed', 'cancelled'));
+
 -- Daily totals only; nothing about the visitor is stored.
 CREATE TABLE IF NOT EXISTS blog_stats (
   slug TEXT NOT NULL,

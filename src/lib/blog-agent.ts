@@ -33,7 +33,7 @@ export interface Draft extends Omit<DraftSummary, "questions" | "warnings" | "co
 export interface AgentRun {
   id: string;
   trigger: "schedule" | "manual" | "rewrite" | "dry-run";
-  status: "running" | "succeeded" | "skipped" | "failed";
+  status: "running" | "succeeded" | "skipped" | "failed" | "cancelled";
   category: string;
   model: string;
   input_tokens: number;
@@ -58,5 +58,5 @@ export const fetchAgent = () => apiFetch<AgentOverview>(URL);
 export const fetchDraft = (id: string) => apiFetch<Draft>(`${URL}?draft=${encodeURIComponent(id)}`);
 export const saveAgentSettings = (settings: BlogAgentSettings) =>
   apiFetch<BlogAgentSettings>(URL, { method: "PUT", body: jsonBody(settings) });
-export const agentAction = <T = unknown>(action: "run" | "approve" | "reject" | "changes" | "edit", data: Record<string, unknown> = {}) =>
+export const agentAction = <T = unknown>(action: "run" | "cancel" | "approve" | "reject" | "changes" | "edit", data: Record<string, unknown> = {}) =>
   apiFetch<T>(URL, { method: "POST", body: jsonBody({ action, ...data }) });

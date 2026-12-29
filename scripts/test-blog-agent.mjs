@@ -100,6 +100,11 @@ const claudeServer = http.createServer(async (req, res) => {
       { type: "text", text },
     ], "end_turn", usage);
   }
+  if (claude.mode === "slow") {
+    res.on("close", () => (claude.aborted = !res.writableEnded));
+    await wait(3000);
+    if (res.destroyed) return;
+  }
   await wait(400);
   const usage = { input_tokens: 6000, output_tokens: 5000, cache_creation_input_tokens: 0, cache_read_input_tokens: 0 };
   if (claude.mode === "refusal") return sse(res, [], "refusal", usage);
@@ -314,6 +319,41 @@ try {
     await idle();
     assert.equal((await q("SELECT status FROM blog_runs ORDER BY started_at DESC LIMIT 1"))[0].status, "skipped");
     assert.equal(claude.calls.length, calls + 1);
+  });
+
+  await test("a new draft can be cancelled: Claude is stopped, cost is kept, no draft or email", async () => {
+    const count = async (t) => (await q(`SELECT COUNT(*)::int AS n FROM ${t}`))[0].n;
+    const [drafts, sent] = [await count("blog_drafts"), mails.length];
+    claude.mode = "slow";
+    claude.topic = "milk route planning problem";
+    await post({ action: "run" });
+    const run = await until(async () => claude.calls.at(-1).tools === undefined && (await q("SELECT id FROM blog_runs WHERE status = 'running'"))[0], "writing step");
+    assert.equal((await api("POST", "/api/blog-agent", { action: "cancel", id: run.id }, false)).status, 401);
+    assert.equal((await post({ action: "cancel", id: run.id })).status, 200);
+    await idle();
+    claude.mode = "ok";
+    const [row] = await q("SELECT * FROM blog_runs WHERE id = $1", [run.id]);
+    assert.equal(row.status, "cancelled");
+    assert.equal(Number(row.cost_usd), 0.13);
+    await until(() => claude.aborted, "request to Claude to stop");
+    await wait(300);
+    assert.equal(await count("blog_drafts"), drafts);
+    assert.equal(mails.length, sent);
+    assert.equal((await post({ action: "cancel", id: run.id })).status, 409);
+  });
+
+  await test("a cancelled rewrite keeps the previous version", async () => {
+    claude.topic = "cow feed cost tracking sheet";
+    await post({ action: "run" });
+    await idle();
+    const d = await newest();
+    claude.mode = "slow";
+    await post({ action: "changes", id: d.id, version: d.version, note: "shorter" });
+    assert.equal((await post({ action: "cancel", id: d.id })).status, 200);
+    await idle();
+    claude.mode = "ok";
+    const after = await until(async () => { const x = await newest(); return x.status === "pending" && x; }, "draft back");
+    assert.equal(after.version, d.version);
   });
 
   await test("reject keeps the draft private", async () => {

@@ -16,7 +16,7 @@
 3. "Check before publishing" aur "The agent needs these facts" padhiye.
 4. **Approve & publish**, **Reject**, **Edit**, ya **Request changes** mein note likhiye.
 
-Approve kiye bina kuch bhi live nahi hota.
+Approve kiye bina kuch bhi live nahi hota. Galti se draft shuru ho jaye to **Cancel** dabaiye; tab tak ka kharcha lagta hai.
 
 ## Settings
 

@@ -5,6 +5,7 @@ import {
   BlogAgentError,
   approveDraft,
   blogModel,
+  cancelRun,
   editDraft,
   hasApiKey,
   monthCostUsd,
@@ -21,7 +22,7 @@ import { getBody, handleServerError, queryParam, requireDatabase, sendError, str
 // GET  /api/blog-agent            -> settings, drafts, runs, totals
 // GET  /api/blog-agent?draft=<id> -> one draft with its article
 // PUT  /api/blog-agent            -> save settings
-// POST /api/blog-agent { action: run | approve | reject | changes | edit, id, version, note, article }
+// POST /api/blog-agent { action: run | cancel | approve | reject | changes | edit, id, version, note, article }
 export default async function handler(req: VercelRequest, res: VercelResponse) {
   res.setHeader("Cache-Control", "no-store");
   res.setHeader("X-Robots-Tag", "noindex, nofollow");
@@ -92,6 +93,11 @@ export default async function handler(req: VercelRequest, res: VercelResponse) {
       }
 
       const id = str(body.id, 60);
+      if (action === "cancel") {
+        if (!UUID_RE.test(id)) return sendError(res, 400, "Invalid run");
+        await cancelRun(id);
+        return res.json({ success: true });
+      }
       const version = Number(body.version);
       if (!UUID_RE.test(id) || !Number.isInteger(version)) return sendError(res, 400, "Invalid draft");
 

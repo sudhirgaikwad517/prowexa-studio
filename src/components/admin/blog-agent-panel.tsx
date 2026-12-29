@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState } from "react";
-import { AlertTriangle, Bot, ChevronRight, ExternalLink, Loader2, Settings2, Sparkles } from "lucide-react";
+import { AlertTriangle, Bot, ChevronRight, ExternalLink, Loader2, Settings2, Sparkles, X } from "lucide-react";
 import { toast } from "sonner";
 import { agentAction, fetchAgent, type AgentOverview, type DraftStatus } from "@/lib/blog-agent";
 import { BlogAgentSettingsForm } from "./blog-agent-settings";
@@ -18,6 +18,7 @@ const RUN_TONE: Record<string, string> = {
   running: "bg-sky-500/10 text-sky-700 border-sky-500/20",
   succeeded: "bg-emerald-500/10 text-emerald-700 border-emerald-500/20",
   skipped: "bg-amber-500/10 text-amber-700 border-amber-500/20",
+  cancelled: "bg-zinc-500/10 text-zinc-600 border-zinc-500/20",
   failed: "bg-rose-500/10 text-rose-700 border-rose-500/20",
 };
 
@@ -45,7 +46,9 @@ export function BlogAgentPanel({ onPublished }: { onPublished: () => void }) {
   }, []);
   useEffect(() => void load(), [load]);
 
-  const running = data?.runs.some((r) => r.status === "running") || false;
+  const [cancelling, setCancelling] = useState(false);
+  const activeRun = data?.runs.find((r) => r.status === "running");
+  const running = Boolean(activeRun);
   useEffect(() => {
     if (!running) return;
     const timer = setInterval(load, 6000);
@@ -58,7 +61,20 @@ export function BlogAgentPanel({ onPublished }: { onPublished: () => void }) {
     if (!id) load();
   };
 
+  async function cancel() {
+    if (!activeRun) return;
+    setCancelling(true);
+    const result = await agentAction("cancel", { id: activeRun.id });
+    if (result.success) toast.success("Cancelled. No draft will be created from this run.");
+    else toast.error(result.error || "Could not cancel.");
+    // The run is marked cancelled a moment after its request to Claude stops.
+    await new Promise((r) => setTimeout(r, 800));
+    await load();
+    setCancelling(false);
+  }
+
   async function run() {
+    if (!window.confirm("Write a new draft now? It usually costs about $0.30 and takes 1 to 2 minutes.")) return;
     setStarting(true);
     const result = await agentAction("run");
     if (result.success) toast.success("The agent started. A draft takes a few minutes; you will also get an email.");
@@ -94,6 +110,11 @@ export function BlogAgentPanel({ onPublished }: { onPublished: () => void }) {
           <button onClick={() => setShowSettings(!showSettings)} className="inline-flex items-center gap-1.5 rounded-full border border-border px-4 py-2.5 text-xs font-semibold hover:border-brand">
             <Settings2 className="h-3.5 w-3.5" /> {showSettings ? "Hide settings" : "Settings"}
           </button>
+          {activeRun && activeRun.trigger !== "dry-run" && (
+            <button onClick={cancel} disabled={cancelling} className="inline-flex items-center gap-1.5 rounded-full border border-rose-500/40 px-4 py-2.5 text-xs font-semibold text-rose-700 hover:bg-rose-500/10 disabled:opacity-50">
+              <X className="h-3.5 w-3.5" /> {cancelling ? "Cancelling..." : "Cancel"}
+            </button>
+          )}
           <button
             onClick={run}
             disabled={starting || running || !data.apiKeySet}

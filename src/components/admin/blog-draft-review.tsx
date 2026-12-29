@@ -41,6 +41,16 @@ export function BlogDraftReview({ id, onClose, onPublished }: { id: string; onCl
     return result.success;
   }
 
+  async function cancelRewrite() {
+    setBusy(true);
+    const result = await agentAction("cancel", { id });
+    if (result.success) toast.success("Cancelled. The previous version is kept.");
+    else toast.error(result.error || "Could not cancel.");
+    await new Promise((r) => setTimeout(r, 800));
+    await load();
+    setBusy(false);
+  }
+
   async function approve() {
     if (!window.confirm("Publish this article on the website now?")) return;
     if (await act("approve", {}, "Published. The article is live.")) onPublished();
@@ -76,7 +86,8 @@ export function BlogDraftReview({ id, onClose, onPublished }: { id: string; onCl
 
       {rewriting && (
         <p className="flex items-center gap-2 rounded-xl border border-sky-500/30 bg-sky-500/10 px-4 py-3 text-sm text-sky-800">
-          <Loader2 className="h-4 w-4 animate-spin" /> The agent is rewriting this draft with your note. This takes a few minutes.
+          <Loader2 className="h-4 w-4 animate-spin" /> The agent is rewriting this draft with your note. This takes about a minute.
+          <button disabled={busy} onClick={cancelRewrite} className="ml-auto font-semibold underline disabled:opacity-50">Cancel</button>
         </p>
       )}
 

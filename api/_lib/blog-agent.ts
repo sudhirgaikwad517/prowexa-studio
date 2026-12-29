@@ -2,6 +2,7 @@
 // It can only create drafts. Publishing happens in approveDraft(), which is reachable solely from
 // the signed-in admin API.
 import Anthropic from "@anthropic-ai/sdk";
+import type { MessageStream } from "@anthropic-ai/sdk/lib/MessageStream";
 import { zodOutputFormat } from "@anthropic-ai/sdk/helpers/zod";
 import * as z from "zod/v4";
 import {
@@ -22,7 +23,7 @@ import { sendCustomEmail } from "./mailer.js";
 
 export type RunTrigger = "schedule" | "manual" | "rewrite" | "dry-run";
 export interface RunResult {
-  status: "succeeded" | "skipped" | "failed";
+  status: "succeeded" | "skipped" | "failed" | "cancelled";
   message: string;
   draftId?: string;
   costUsd: number;
@@ -153,7 +154,23 @@ function client() {
 const textOf = (content: Anthropic.ContentBlock[]) =>
   content.map((b) => (b.type === "text" ? b.text : "")).join("");
 
-async function research(meter: Meter, prompt: string): Promise<{ notes: string; sources: ArticleSource[] }> {
+/** Waits for a reply and counts its tokens. A cancelled reply counts what Claude had reported so far. */
+async function finish<T>(meter: Meter, stream: MessageStream<T>) {
+  let partial: Anthropic.Message | null = null;
+  stream.on("streamEvent", (_event, snapshot) => {
+    partial = snapshot;
+  });
+  try {
+    const response = await stream.finalMessage();
+    meter.add(response.usage);
+    return response;
+  } catch (err) {
+    if (partial) meter.add((partial as Anthropic.Message).usage);
+    throw err;
+  }
+}
+
+async function research(meter: Meter, prompt: string, signal: AbortSignal): Promise<{ notes: string; sources: ArticleSource[] }> {
   const anthropic = client();
   const messages: Anthropic.MessageParam[] = [{ role: "user", content: prompt }];
   const sources = new Map<string, ArticleSource>();
@@ -161,8 +178,8 @@ async function research(meter: Meter, prompt: string): Promise<{ notes: string; 
   // A long search turn can pause; continue it a limited number of times.
   for (let turn = 0; turn < 3; turn++) {
     const left = LIMITS.maxSearches - meter.searches;
-    const response = await anthropic.messages
-      .stream({
+    const request = anthropic.messages.stream(
+      {
         model: meter.model,
         max_tokens: LIMITS.researchMaxTokens,
         system: `You are the research editor of Prowexa Technologies.\n\n${RULES}`,
@@ -177,9 +194,10 @@ async function research(meter: Meter, prompt: string): Promise<{ notes: string; 
           },
         ],
         messages,
-      })
-      .finalMessage();
-    meter.add(response.usage);
+      },
+      { signal },
+    );
+    const response = await finish(meter, request);
     for (const block of response.content) {
       if (block.type !== "web_search_tool_result" || !Array.isArray(block.content)) continue;
       for (const r of block.content) {
@@ -197,20 +215,21 @@ async function research(meter: Meter, prompt: string): Promise<{ notes: string; 
   throw new BlogAgentError("Research did not finish within its limit.");
 }
 
-async function write(meter: Meter, settings: BlogAgentSettings, prompt: string): Promise<z.infer<typeof DraftSchema>> {
+async function write(meter: Meter, settings: BlogAgentSettings, prompt: string, signal: AbortSignal): Promise<z.infer<typeof DraftSchema>> {
   const anthropic = client();
   let reason = "";
   for (let attempt = 0; attempt < 2; attempt++) {
-    const response = await anthropic.messages
-      .stream({
+    const request = anthropic.messages.stream(
+      {
         model: meter.model,
         max_tokens: LIMITS.writeMaxTokens,
         system: writerSystem(settings),
         output_config: { effort: "medium", format: zodOutputFormat(DraftSchema) },
         messages: [{ role: "user", content: prompt }],
-      })
-      .finalMessage();
-    meter.add(response.usage);
+      },
+      { signal },
+    );
+    const response = await finish(meter, request);
     if (response.stop_reason === "end_turn") {
       try {
         return DraftSchema.parse(JSON.parse(textOf(response.content)));
@@ -316,17 +335,47 @@ function describeError(err: unknown): string {
   return "Unexpected error. See the server log.";
 }
 
+/** Runs of this process that can still be cancelled. */
+const cancellable = new Map<string, AbortController>();
+
+/** Last chance to cancel: once the result is being saved, the run completes. */
+function commitPoint(runId: string, signal: AbortSignal) {
+  signal.throwIfAborted();
+  cancellable.delete(runId);
+}
+
+/** Stops a running draft or rewrite, found by the run's or the draft's id. */
+export async function cancelRun(id: string) {
+  const [run] = await query<{ id: string; trigger: string }>(
+    "SELECT id, trigger FROM blog_runs WHERE status = 'running' AND (id = $1 OR draft_id = $1)",
+    [id],
+  );
+  if (!run) throw new BlogAgentError("This run has already finished.");
+  const controller = cancellable.get(run.id);
+  if (!controller) {
+    throw new BlogAgentError(run.trigger === "dry-run" ? "A dry run can only be stopped in the terminal that started it." : "The draft is already being saved.");
+  }
+  controller.abort();
+}
+
 /** Runs `work` under a started run and always records its outcome and cost. */
-async function execute(runId: string, trigger: RunTrigger, work: (meter: Meter) => Promise<{ draftId: string; message: string }>): Promise<RunResult> {
+async function execute(runId: string, trigger: RunTrigger, work: (meter: Meter, signal: AbortSignal) => Promise<{ draftId: string; message: string }>): Promise<RunResult> {
   const meter = new Meter(blogModel());
+  const controller = new AbortController();
+  cancellable.set(runId, controller);
   let result: RunResult;
   try {
-    const done = await work(meter);
+    const done = await work(meter, controller.signal);
     result = { status: "succeeded", costUsd: meter.cost, ...done };
   } catch (err) {
+    const cancelled = controller.signal.aborted;
     const skipped = err instanceof SkipRun;
-    if (!skipped) console.error("[blog-agent] run failed:", err instanceof Error ? err.message : err);
-    result = { status: skipped ? "skipped" : "failed", message: skipped ? err.message : describeError(err), costUsd: meter.cost };
+    if (!skipped && !cancelled) console.error("[blog-agent] run failed:", err instanceof Error ? err.message : err);
+    result = cancelled
+      ? { status: "cancelled", message: "Cancelled from the admin panel.", costUsd: meter.cost }
+      : { status: skipped ? "skipped" : "failed", message: skipped ? err.message : describeError(err), costUsd: meter.cost };
+  } finally {
+    cancellable.delete(runId);
   }
   await query(
     `UPDATE blog_runs SET status = $2, message = $3, draft_id = COALESCE($4, draft_id), input_tokens = $5, output_tokens = $6,
@@ -336,7 +385,7 @@ async function execute(runId: string, trigger: RunTrigger, work: (meter: Meter) 
   console.log(
     `[blog-agent] ${trigger} ${result.status}: ${result.message} | ${meter.input} in, ${meter.output} out, ${meter.searches} searches, $${meter.cost.toFixed(3)}`,
   );
-  if (result.status !== "succeeded" && trigger !== "dry-run") {
+  if ((result.status === "failed" || result.status === "skipped") && trigger !== "dry-run") {
     await emailAdmins(
       result.status === "failed" ? "Blog agent: run failed" : "Blog agent: no draft this time",
       `${result.status === "failed" ? "The blog agent could not finish its work." : "The blog agent did not create a draft."}\n\nReason: ${result.message}\nCost of this run: $${meter.cost.toFixed(2)}\n\nDetails: ${ADMIN_URL}?tab=blog_agent`,
@@ -404,7 +453,7 @@ export async function startDraftRun(trigger: Exclude<RunTrigger, "rewrite">): Pr
   const settings = await getBlogSettings();
   const category = await pickCategory(settings);
   const runId = await startRun(trigger, category);
-  const done = execute(runId, trigger, async (meter) => {
+  const done = execute(runId, trigger, async (meter, signal) => {
     await assertBudget(settings);
     const used = await query<{ title: string; search_query: string }>(
       `SELECT title, search_query FROM blog_drafts
@@ -412,7 +461,7 @@ export async function startDraftRun(trigger: Exclude<RunTrigger, "rewrite">): Pr
        SELECT title, title FROM blogs b WHERE NOT EXISTS (SELECT 1 FROM blog_drafts d WHERE d.blog_id = b.id)`,
     );
     const today = new Date().toLocaleDateString("en-IN", { dateStyle: "long", timeZone: "Asia/Kolkata" });
-    const { notes, sources } = await research(meter, researchPrompt(settings, category, used, today));
+    const { notes, sources } = await research(meter, researchPrompt(settings, category, used, today), signal);
 
     const none = notes.match(/NO_TOPIC:\s*(.+)/);
     if (none) throw new SkipRun(`No worthwhile new topic: ${noLinks(none[1]).slice(0, 300)}`);
@@ -423,13 +472,14 @@ export async function startDraftRun(trigger: Exclude<RunTrigger, "rewrite">): Pr
     if (!sources.length) throw new BlogAgentError("The web search returned no usable sources.");
     if (meter.cost > LIMITS.maxResearchCostUsd) throw new BlogAgentError("Research cost more than the limit for one article.");
 
-    const raw = await write(meter, settings, writePrompt(settings, category, notes, sources, "Write the article for the QUERY in the research."));
+    const raw = await write(meter, settings, writePrompt(settings, category, notes, sources, "Write the article for the QUERY in the research."), signal);
     const { article, removedLinks } = cleanArticle(raw, new Set(sources.map((x) => x.url)));
     if (!article.title || !article.slug || !article.directAnswer || article.sections.length < 2) {
       throw new BlogAgentError("The article came back incomplete.");
     }
     const questions = raw.questionsForOwner.map((q) => q.trim().slice(0, 400)).filter(Boolean).slice(0, 8);
     const warnings = reviewWarnings(article, removedLinks);
+    commitPoint(runId, signal);
     const [draft] = await query<{ id: string }>(
       `INSERT INTO blog_drafts (category, search_query, title, article, questions, warnings, research, allowed_sources)
        VALUES ($1, $2, $3, $4, $5, $6, $7, $8) RETURNING id`,
@@ -476,7 +526,7 @@ export async function requestChanges(id: string, version: number, note: string, 
     "UPDATE blog_drafts SET status = 'rewriting', notes = $3, updated_at = NOW() WHERE id = $1 AND version = $2 AND status = 'pending' RETURNING id",
     [id, version, JSON.stringify(notes)],
   );
-  const done = execute(runId, "rewrite", async (meter) => {
+  const done = execute(runId, "rewrite", async (meter, signal) => {
     if (!claimed.length) throw new BlogAgentError(CHANGED);
     await assertBudget(settings);
     const raw = await write(
@@ -494,6 +544,7 @@ The owner of Prowexa reviewed the current article. Their notes, oldest first, ar
 
 Rewrite the article so it follows the latest note. Keep what the notes do not touch, and keep the same slug unless asked.`,
       ),
+      signal,
     );
     const { article, removedLinks } = cleanArticle(raw, new Set(draft.allowed_sources.map((x) => x.url)));
     if (!article.title || !article.slug || !article.directAnswer || article.sections.length < 2) {
@@ -501,6 +552,7 @@ Rewrite the article so it follows the latest note. Keep what the notes do not to
     }
     const questions = raw.questionsForOwner.map((q) => q.trim().slice(0, 400)).filter(Boolean).slice(0, 8);
     const warnings = reviewWarnings(article, removedLinks);
+    commitPoint(runId, signal);
     await query(
       `UPDATE blog_drafts SET status = 'pending', title = $2, article = $3, questions = $4, warnings = $5, version = version + 1, updated_at = NOW()
        WHERE id = $1 AND status = 'rewriting'`,
